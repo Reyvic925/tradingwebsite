@@ -17,8 +17,8 @@ export default function TraderAnalytics({ trader, trades, loading, error }: {
   const percent = (value: number) => `${value.toFixed(2)}%`;
   const count = (value: number) => value.toLocaleString();
   const reportedFormats: Record<string, (value: number) => string> = {
-    daily_return: percent, monthly_return: percent, profit_sharing_fee: percent,
-    under_management: formatMoney, profit_for_copiers: formatMoney,
+    monthly_return: percent, profit_sharing_fee: percent,
+    profit_for_copiers: formatMoney,
     risk_score: value => `${value} / 10`, profit_factor: value => value.toFixed(2),
     average_closed_pnl: formatMoney, realized_pnl: formatMoney, closed_trades_analysed: count,
   };
@@ -28,9 +28,7 @@ export default function TraderAnalytics({ trader, trades, loading, error }: {
   const sampleReady = !loading && !error && closed.length > 0;
   const profitFactor = losses > 0 ? (gains / losses).toFixed(2) : 'No recorded losses';
   const stats = [
-    ['Daily return', 'daily_return', metric(trader.daily_return, percent)],
     ['Monthly return', 'monthly_return', metric(trader.monthly_return, percent)],
-    ['Capital following', 'under_management', metric(trader.under_management, formatMoney)],
     ['Copier profit', 'profit_for_copiers', metric(trader.profit_for_copiers, formatMoney)],
     ['Performance fee', 'profit_sharing_fee', metric(trader.profit_sharing_fee, percent)],
     ['Risk score', 'risk_score', metric(trader.risk_score, value => `${value} / 10`)],
@@ -57,7 +55,6 @@ export default function TraderAnalytics({ trader, trades, loading, error }: {
           </div>
         ))}
       </dl>
-      <p className="px-5 pt-4 text-xs text-gray-400 sm:px-6">Current copiers are users with active or paused allocations.</p>
       <div className="px-5 py-5 sm:px-6">
         <h3 className="text-sm font-medium text-white">Recent trade analytics</h3>
         <p className="mt-1 text-xs text-gray-400">Calculated from the loaded closed trades. P&L uses the recorded trade values.</p>

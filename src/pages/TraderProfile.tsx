@@ -173,7 +173,7 @@ export default function TraderProfile() {
       </div>
 
       {/* Key Metrics */}
-      <div className="mb-8 grid grid-cols-1 md:grid-cols-5 gap-4">
+      <div className="mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-lg bg-white/5 border border-white/10">
                   <div className="text-xs text-gray-400 mb-1">Trader Equity</div>
                   <div className="text-2xl font-bold text-white"><ProfileMetric trader={trader} metricKey="current_equity" format={formatMoney}>{formatMoney(trader.current_equity ?? 0)}</ProfileMetric></div>
@@ -198,12 +198,6 @@ export default function TraderProfile() {
           <div className="text-xs text-gray-400 mb-1">Max Drawdown</div>
           <div className="text-2xl font-bold text-red-400"><ProfileMetric trader={trader} metricKey="max_drawdown" format={value => `${value.toFixed(2)}%`}>{Number(trader.max_drawdown || 0).toFixed(2)}%</ProfileMetric></div>
           <div className="text-xs text-gray-500 mt-1">Peak-to-trough loss</div>
-        </div>
-
-        <div className="p-4 rounded-lg bg-white/5 border border-white/10">
-          <div className="text-xs text-gray-400 mb-1">Copiers</div>
-          <div className="text-2xl font-bold text-white"><ProfileMetric trader={trader} metricKey="copiers_current">{trader.copiers_current ?? 0}</ProfileMetric></div>
-          <div className="text-xs text-gray-500 mt-1">Currently copying</div>
         </div>
       </div>
 

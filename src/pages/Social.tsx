@@ -78,10 +78,7 @@ function LeaderboardSection() {
               {formatPct(Number(trader.total_return ?? 0))}
             </div>
             <div className="mb-3 text-[10px] uppercase tracking-widest text-gray-500">Total return</div>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="text-gray-400">Win rate: <span className="text-white font-semibold">{Number(trader.win_rate_trades || 0).toFixed(1)}%</span></div>
-              <div className="text-gray-400">Copiers: <span className="text-white font-semibold">{trader.copiers_current ?? 0}</span></div>
-            </div>
+            <div className="text-xs text-gray-400">Win rate: <span className="text-white font-semibold">{Number(trader.win_rate_trades || 0).toFixed(1)}%</span></div>
           </div>
         ))}
       </div>
@@ -508,7 +505,7 @@ export default function Social() {
   const [query, setQuery] = useState('');
   const watchlist = useTraderWatchlist();
   const [savedOnly, setSavedOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<'popular' | 'return' | 'winRate' | 'drawdown'>('popular');
+  const [sortBy, setSortBy] = useState<'return' | 'winRate' | 'drawdown'>('return');
   const [showFilters, setShowFilters] = useState(false);
   const [maxRisk, setMaxRisk] = useState(10);
   const [minTrades, setMinTrades] = useState(0);
@@ -537,7 +534,7 @@ export default function Social() {
       if (sortBy === 'drawdown') return Number(first.max_drawdown) - Number(second.max_drawdown);
       if (sortBy === 'return') return Number(second.total_return) - Number(first.total_return);
       if (sortBy === 'winRate') return Number(second.win_rate_trades) - Number(first.win_rate_trades);
-      return Number(second.copiers_current || 0) - Number(first.copiers_current || 0);
+      return Number(second.total_return) - Number(first.total_return);
     });
   }, [query, sortBy, traders, maxRisk, minTrades, savedOnly, watchlist.ids]);
 
@@ -619,7 +616,6 @@ export default function Social() {
                 <SlidersHorizontal size={14} /> Filters
               </button>
               <select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)} className="rounded-sm border border-white/10 bg-[#0b0f16] px-3 py-2 text-xs text-stone-300 outline-none">
-                <option value="popular">Most followed</option>
                 <option value="return">Highest return</option>
                 <option value="winRate">Highest win rate</option>
                 <option value="drawdown">Lowest drawdown</option>
