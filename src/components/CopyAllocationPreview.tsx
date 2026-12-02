@@ -11,7 +11,7 @@ export default function CopyAllocationPreview({ allocation, multiplier, feePerce
   if (Number.isFinite(drawdown) && drawdown > 0 && !scenarios.includes(-drawdown)) scenarios.unshift(-drawdown);
   return <section className="mt-4 rounded-xl border border-amber-200/20 bg-amber-200/[0.03] p-3">
     <h3 className="text-sm font-medium text-amber-100">Allocation preview</h3>
-    <p className="mt-2 text-xs leading-relaxed text-gray-400">Illustrative strategy returns at {multiplier}x trade size. Performance fees use the initial high-water mark. Trading costs, position exposure and the return path change actual results.</p>
+    <p className="mt-2 text-xs leading-relaxed text-gray-400">Projected strategy returns at {multiplier}x trade size. Performance fees use the initial high-water mark. Trading costs, position exposure and the return path change actual results.</p>
     <div className="mt-3 overflow-x-auto"><table className="w-full text-left text-xs tabular-nums">
       <thead className="text-gray-400"><tr><th className="py-2 pr-2">Strategy move</th><th className="pr-2">Performance fee</th><th>Copy value</th></tr></thead>
       <tbody>{scenarios.map(move => {

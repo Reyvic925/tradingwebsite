@@ -41,7 +41,7 @@ export default function ExecutionChart({quote,interval,entry,stop,take,onEntry,o
       {Array.from({length:6},(_,i)=>{const value=min+(max-min)*i/5;return <g key={i}><line x1={left} x2={width-right} y1={y(value)} y2={y(value)} stroke="#ffffff0d"/><text x={width-right+8} y={y(value)+4} fill="#78716c" fontSize={10}>{formatPrice(value)}</text></g>;})}
       {shown.map((bar,i)=>{const x=left+(i+.5)/Math.max(1,shown.length)*plotW,w=Math.max(2,plotW/Math.max(shown.length,1)*.6),color=bar.close>=bar.open?'#34d399':'#fb7185';return <g key={bar.time}><line x1={x} x2={x} y1={y(bar.high)} y2={y(bar.low)} stroke={color}/><rect x={x-w/2} y={Math.min(y(bar.open),y(bar.close))} width={w} height={Math.max(1,Math.abs(y(bar.close)-y(bar.open)))} fill={color}/></g>;})}
       {!shown.length&&observed.length>1&&<polyline points={observed.map((p,i)=>`${left+i/(observed.length-1)*plotW},${y(p.price)}`).join(' ')} fill="none" stroke="#fbbf24" strokeWidth="2"/>}
-      {!shown.length&&observed.length<2&&<text x={left+20} y={height-50} fill="#a8a29e" fontSize={12}>Waiting for additional observed prices. No synthetic history.</text>}
+      {!shown.length&&observed.length<2&&<text x={left+20} y={height-50} fill="#a8a29e" fontSize={12}>Waiting for additional observed prices.</text>}
       <line x1={left} x2={width-right} y1={y(quote.price)} y2={y(quote.price)} stroke="#fbbf24" strokeWidth="1"/>
       {level('entry',entry,'#60a5fa')}{level('stop',stop,'#fb7185')}{level('take',take,'#34d399')}
       <text x={left} y={height-10} fill="#78716c" fontSize={10}>{quote.symbol} · {quote.quote_currency} · {quote.price_source}</text>

@@ -53,7 +53,6 @@ export default function TraderResearch({ trader }: { trader: Trader }) {
         <span className="rounded-full border border-amber-200/25 bg-amber-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Strategy history</span>
       </div>
       <p className="mt-2 text-sm text-gray-300">{trader.bio || 'Strategy description pending.'}</p>
-      <p className="mt-2 text-xs text-gray-500">Illustrative strategy results, not a live trading record.</p>
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-400">
         <span>Session {trader.session_type.toUpperCase()}</span>
         <span>Recorded history from {data?.first_snapshot || 'Unavailable'}</span>
