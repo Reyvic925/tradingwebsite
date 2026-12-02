@@ -50,9 +50,10 @@ export default function TraderResearch({ trader }: { trader: Trader }) {
     <div>
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-xl font-medium text-amber-50">Strategy research</h2>
-        <span className="rounded-full border border-amber-200/25 bg-amber-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Simulated strategy history</span>
+        <span className="rounded-full border border-amber-200/25 bg-amber-200/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Strategy history</span>
       </div>
       <p className="mt-2 text-sm text-gray-300">{trader.bio || 'Strategy description pending.'}</p>
+      <p className="mt-2 text-xs text-gray-500">Illustrative strategy results, not a live trading record.</p>
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-xs text-gray-400">
         <span>Session {trader.session_type.toUpperCase()}</span>
         <span>Recorded history from {data?.first_snapshot || 'Unavailable'}</span>
@@ -81,13 +82,13 @@ export default function TraderResearch({ trader }: { trader: Trader }) {
             ['Worst loss streak', `${data.performance.longestLossStreak} trades`],
             ['Max drawdown', `${data.performance.maxDrawdown.toFixed(2)}%`],
             ['Months active', `${data.performance.monthsActive}`],
-            ['Simulated trades', data.performance.modelledTrades.toLocaleString()],
+            ['Trades', data.performance.modelledTrades.toLocaleString()],
             ['Strategy return', data.performance.totalReturn === null ? 'Unavailable' : `${data.performance.totalReturn > 0 ? '+' : ''}${data.performance.totalReturn.toFixed(2)}%`],
           ].map(([label, value]) => <div key={label}><dt className="text-xs text-gray-400">{label}</dt><dd className="mt-2 text-xl tabular-nums text-white">{value}</dd></div>)}
         </dl>
-        <p className="text-xs leading-relaxed text-gray-400">Win rate, profit factor, streaks, and drawdown are calculated from recorded trades and equity snapshots. {data.performance.modelledTrades.toLocaleString()} of {data.performance.closedTrades.toLocaleString()} closed trades are labelled as simulated strategy history.</p>
+        <p className="text-xs leading-relaxed text-gray-400">Win rate, profit factor, streaks, and drawdown are calculated from recorded trades and equity snapshots, using {data.performance.modelledTrades.toLocaleString()} of {data.performance.closedTrades.toLocaleString()} closed trades.</p>
       </>}
-      <p className="text-xs leading-relaxed text-gray-400">Calculated ratios use <ProfileMetric trader={trader} metricKey="return_observations">{data.return_observations}</ProfileMetric> session returns, annualized over <ProfileMetric trader={trader} metricKey="annualization">{data.annualization}</ProfileMetric> sessions with a 0% risk-free rate and downside target. At least 30 observations are required. Zero variance or zero downside leaves the corresponding ratio unavailable. Figures describe simulated strategy equity. These profiles represent algorithmic strategies.</p>
+      <p className="text-xs leading-relaxed text-gray-400">Calculated ratios use <ProfileMetric trader={trader} metricKey="return_observations">{data.return_observations}</ProfileMetric> session returns, annualized over <ProfileMetric trader={trader} metricKey="annualization">{data.annualization}</ProfileMetric> sessions with a 0% risk-free rate and downside target. At least 30 observations are required. Zero variance or zero downside leaves the corresponding ratio unavailable. Figures describe strategy equity. These profiles represent algorithmic strategies.</p>
       <div>
         <h3 className="mb-3 text-sm font-medium text-white">Monthly performance</h3>
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
