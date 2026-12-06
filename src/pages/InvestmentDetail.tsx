@@ -44,7 +44,89 @@ export default function InvestmentDetail() {
   if (loading) return <AppShell><div className="mt-8 h-96 animate-pulse rounded-xl bg-white/5" /></AppShell>;
   if (error || !investment || !summary) return <AppShell><div className="max-w-xl rounded-md border border-rose-500/25 bg-rose-500/10 p-5 text-rose-100"><div className="text-sm">{error || 'Bot deployment not found.'}</div><button onClick={() => navigate('/app/bot-trading')} className="mt-4 rounded-sm bg-rose-500/15 px-3 py-2 text-xs uppercase tracking-widest">Back to bot trading</button></div></AppShell>;
   const live = investment.status === 'active'; const positive = summary.pnl >= 0; const plan = investment.planName || investment.fundName || 'Bot trading';
-  return <AppShell><section className="overflow-hidden rounded-xl border border-white/10 bg-[#080d15]"><header className="border-b border-white/10 bg-gradient-to-br from-amber-400/15 via-[#101a2a] to-[#080d15] p-5 sm:p-8"><button onClick={() => navigate('/app/bot-trading')} className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-stone-300 hover:text-white"><ArrowLeft size={15} /> Back to bot trading</button><div className="mt-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">{plan}</div><h1 className="mt-3 font-display text-3xl sm:text-4xl">Bot deployment #{investment.id}</h1></div><div className={`inline-flex items-center gap-2 self-start rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${live ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-sky-400/30 bg-sky-400/10 text-sky-300'}`}><span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-emerald-300' : 'bg-sky-300'}`} />{live ? 'Live' : 'Matured'}</div></div></header><div className="p-5 sm:p-8"><BotCoreVisualizer live={live} planName={plan} progress={summary.progress} roi={summary.roi} /><div className={`rounded-xl border p-6 text-center transition-colors duration-300 ${flash === 'gain' ? 'border-emerald-300/50 bg-emerald-400/10' : flash === 'loss' ? 'border-rose-300/50 bg-rose-400/10' : 'border-white/10 bg-white/[0.025]'}`}><div className="text-[10px] uppercase tracking-[0.25em] text-stone-500">Live value</div><div className="mt-3 font-mono text-4xl font-bold tracking-tight text-white sm:text-6xl">{formatMoney(summary.current)}</div><div className={`mt-3 inline-flex items-center gap-1 font-mono text-sm ${positive ? 'text-emerald-300' : 'text-rose-300'}`}>{positive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}{positive ? '+' : '-'}{formatMoney(Math.abs(summary.pnl))} ({summary.roi.toFixed(2)}%)</div><div className="mt-1 text-[10px] uppercase tracking-widest text-stone-500">Estimated result · actual performance may vary</div><div className="mt-3 text-xs text-stone-500">Allocated capital: {formatMoney(summary.principal)}</div></div><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric icon={TrendingUp} label="Estimated ROI" value={`${summary.roi.toFixed(2)}%`} tone={positive ? 'text-emerald-300' : 'text-rose-300'} />  <Metric icon={TrendingUp} label="Gains" value={formatMoney(activityTotals.gains)} tone="text-emerald-300" /><Metric icon={TrendingDown} label="Losses" value={formatMoney(activityTotals.losses)} tone="text-rose-300" /><Metric icon={Clock3} label="Duration elapsed" value={`Day ${summary.elapsed} of ${summary.duration}`} sub={`${summary.progress.toFixed(0)}% complete`} /><Metric icon={CalendarClock} label="Maturity date" value={dateLabel(investment.endDate, true)} /><Metric icon={WalletCards} label="Current tier" value={userTier} /></div><Chart data={chart} principal={summary.principal} /><div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5"><div className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-stone-500"><span>{live ? 'Maturity progress' : 'Maturity status'}</span><span>{live ? `${summary.progress.toFixed(1)}%` : 'Completed'}</span></div>{live ? <><div className="mt-3 h-3 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-400" style={{ width: `${summary.progress}%` }} /></div><div className="mt-2 flex justify-between text-xs text-stone-500"><span>{dateLabel(investment.startDate)}</span><span>{dateLabel(investment.endDate)}</span></div></> : <div className="mt-3 flex items-center gap-2 text-sm text-emerald-300"><CheckCircle2 size={18} /> Funds successfully matured.</div>}</div></div></section><section className="mt-6 rounded-xl border border-white/10 bg-[#080d15] p-4 sm:p-6"><div className="flex gap-1 overflow-x-auto border-b border-white/10">{(['activity', 'withdrawal', 'details'] as Tab[]).map((item) => <button key={item} onClick={() => setTab(item)} className={`whitespace-nowrap px-3 py-3 text-xs uppercase tracking-widest ${tab === item ? 'border-b-2 border-amber-300 text-amber-200' : 'text-stone-500 hover:text-stone-200'}`}>{item === 'activity' ? 'Transaction log' : item === 'withdrawal' ? 'Withdrawal status' : 'Details'}</button>)}</div>{tab === 'activity' && <Activity transactions={transactions.filter(isActivityTick)} currentValue={summary.current} />}{tab === 'withdrawal' && <Withdrawal live={live} withdrawn={Boolean(investment.roiWithdrawn)} pending={Boolean(investment.roiWithdrawalPending)} locked={lockedBalance} onWithdraw={() => navigate('/app/wallet')} />}{tab === 'details' && <InvestmentDetails investment={investment} latest={transactions.find(isActivityTick)} />}</section></AppShell>;
+  return (
+    <AppShell>
+      <section className="overflow-hidden rounded-xl border border-white/10 bg-[#080d15]">
+        <header className="border-b border-white/10 bg-gradient-to-br from-amber-400/15 via-[#101a2a] to-[#080d15] p-5 sm:p-8">
+          <button onClick={() => navigate('/app/bot-trading')} className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-stone-300 hover:text-white">
+            <ArrowLeft size={15} /> Back to bot trading
+          </button>
+          <div className="mt-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <div className="inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">{plan}</div>
+              <h1 className="mt-3 font-display text-3xl sm:text-4xl">Bot deployment #{investment.id}</h1>
+            </div>
+            <div className={`inline-flex items-center gap-2 self-start rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${live ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-sky-400/30 bg-sky-400/10 text-sky-300'}`}>
+              <span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-emerald-300' : 'bg-sky-300'}`} />
+              {live ? 'Live' : 'Matured'}
+            </div>
+          </div>
+        </header>
+        <div className="p-5 sm:p-8">
+          <BotCoreVisualizer
+            live={live}
+            planName={plan}
+            progress={summary.progress}
+            roi={summary.roi}
+            endDate={investment.endDate}
+            events={transactions.filter(isActivityTick)}
+          />
+          <div className={`rounded-xl border p-6 text-center transition-colors duration-300 ${flash === 'gain' ? 'border-emerald-300/50 bg-emerald-400/10' : flash === 'loss' ? 'border-rose-300/50 bg-rose-400/10' : 'border-white/10 bg-white/[0.025]'}`}>
+            <div className="text-[10px] uppercase tracking-[0.25em] text-stone-500">Live value</div>
+            <div className="mt-3 font-mono text-4xl font-bold tracking-tight text-white sm:text-6xl">{formatMoney(summary.current)}</div>
+            <div className={`mt-3 inline-flex items-center gap-1 font-mono text-sm ${positive ? 'text-emerald-300' : 'text-rose-300'}`}>
+              {positive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+              {positive ? '+' : '-'}{formatMoney(Math.abs(summary.pnl))} ({summary.roi.toFixed(2)}%)
+            </div>
+            <div className="mt-1 text-[10px] uppercase tracking-widest text-stone-500">Estimated result · actual performance may vary</div>
+            <div className="mt-3 text-xs text-stone-500">Allocated capital: {formatMoney(summary.principal)}</div>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric icon={TrendingUp} label="Estimated ROI" value={`${summary.roi.toFixed(2)}%`} tone={positive ? 'text-emerald-300' : 'text-rose-300'} />
+            <Metric icon={TrendingUp} label="Gains" value={formatMoney(activityTotals.gains)} tone="text-emerald-300" />
+            <Metric icon={TrendingDown} label="Losses" value={formatMoney(activityTotals.losses)} tone="text-rose-300" />
+            <Metric icon={Clock3} label="Duration elapsed" value={`Day ${summary.elapsed} of ${summary.duration}`} sub={`${summary.progress.toFixed(0)}% complete`} />
+            <Metric icon={CalendarClock} label="Maturity date" value={dateLabel(investment.endDate, true)} />
+            <Metric icon={WalletCards} label="Current tier" value={userTier} />
+          </div>
+          <Chart data={chart} principal={summary.principal} />
+          <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.2em] text-stone-500">
+              <span>{live ? 'Maturity progress' : 'Maturity status'}</span>
+              <span>{live ? `${summary.progress.toFixed(1)}%` : 'Completed'}</span>
+            </div>
+            {live ? (
+              <>
+                <div className="mt-3 h-3 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-emerald-400" style={{ width: `${summary.progress}%` }} />
+                </div>
+                <div className="mt-2 flex justify-between text-xs text-stone-500">
+                  <span>{dateLabel(investment.startDate)}</span>
+                  <span>{dateLabel(investment.endDate)}</span>
+                </div>
+              </>
+            ) : (
+              <div className="mt-3 flex items-center gap-2 text-sm text-emerald-300">
+                <CheckCircle2 size={18} /> Funds successfully matured.
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+      <section className="mt-6 rounded-xl border border-white/10 bg-[#080d15] p-4 sm:p-6">
+        <div className="flex gap-1 overflow-x-auto border-b border-white/10">
+          {(['activity', 'withdrawal', 'details'] as Tab[]).map((item) => (
+            <button key={item} onClick={() => setTab(item)} className={`whitespace-nowrap px-3 py-3 text-xs uppercase tracking-widest ${tab === item ? 'border-b-2 border-amber-300 text-amber-200' : 'text-stone-500 hover:text-stone-200'}`}>
+              {item === 'activity' ? 'Transaction log' : item === 'withdrawal' ? 'Withdrawal status' : 'Details'}
+            </button>
+          ))}
+        </div>
+        {tab === 'activity' && <Activity transactions={transactions.filter(isActivityTick)} currentValue={summary.current} />}
+        {tab === 'withdrawal' && <Withdrawal live={live} withdrawn={Boolean(investment.roiWithdrawn)} pending={Boolean(investment.roiWithdrawalPending)} locked={lockedBalance} onWithdraw={() => navigate('/app/wallet')} />}
+        {tab === 'details' && <InvestmentDetails investment={investment} latest={transactions.find(isActivityTick)} />}
+      </section>
+    </AppShell>
+  );
 }
 
 function Metric({ icon: Icon, label, value, sub, tone = 'text-white' }: { icon: typeof TrendingUp; label: string; value: string; sub?: string; tone?: string }) { return <div className="rounded-lg border border-white/10 bg-white/[0.025] p-4"><div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-stone-500"><span>{label}</span><Icon size={15} /></div><div className={`mt-3 font-mono text-lg ${tone}`}>{value}</div>{sub && <div className="mt-1 text-xs text-stone-500">{sub}</div>}</div>; }
