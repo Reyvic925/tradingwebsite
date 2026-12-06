@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { handlePublicRequest, selectPublicDatabase } from '../../worker/public-api.js';
+import { getBotPlanLimits } from '../../api-handlers/plan-data.js';
 
 class FakeDatabase {
   constructor(label) {
@@ -65,6 +66,10 @@ assert.equal(selectPublicDatabase({ DB: productionDb, STAGING_DB: stagingDb }), 
 assert.equal(selectPublicDatabase({ PUBLIC_API_DATABASE: 'production', DB: productionDb, STAGING_DB: stagingDb }), productionDb);
 assert.equal(selectPublicDatabase({ PUBLIC_API_DATABASE: 'staging', DB: productionDb, STAGING_DB: stagingDb }), stagingDb);
 assert.throws(() => selectPublicDatabase({ PUBLIC_API_DATABASE: 'staging', DB: productionDb }), /STAGING_DB is unavailable/);
+assert.deepEqual(getBotPlanLimits(1), { min_amount: 1000, max_amount: 4999 },
+  'the first bot tier accepts the $1,000 minimum instead of stale $999 database limits');
+assert.deepEqual(getBotPlanLimits(4), { min_amount: 50000, max_amount: null },
+  'the highest bot tier remains uncapped');
 
 const productionLanding = await handlePublicRequest(request('/api/landing'), { DB: productionDb, STAGING_DB: stagingDb });
 assert.equal(productionLanding.status, 200);

@@ -2,6 +2,7 @@ import { getMarketQuote } from './market-quotes.js';
 import { isSelectableMarket, isTradableMarket } from '../shared/market-catalog.js';
 import { getAuthenticatedUser } from './auth.js';
 import { sendUserEmail } from './email.js';
+import { getBotPlanLimits } from '../api-handlers/plan-data.js';
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -33,14 +34,12 @@ function normalizeBotPlanName(id, fallback) {
   return BOT_PLAN_NAMES[Number(id)] || fallback || 'Bot trading';
 }
 
-function normalizeBotPlanRange(id, plan) {
-  const ranges = {
-    1: { min_amount: 1000, max_amount: 4999 },
-    2: { min_amount: 5000, max_amount: 24999 },
-    3: { min_amount: 25000, max_amount: 49999 },
-    4: { min_amount: 50000, max_amount: null },
-  };
-  return ranges[Number(id)] ? { ...plan, ...ranges[Number(id)] } : plan;
+function normalizeBotPlanRange(id, plan, isTier = false) {
+  const limits = getBotPlanLimits(id);
+  if (!limits) return plan;
+  return isTier
+    ? { ...plan, min_investment: limits.min_amount, max_investment: limits.max_amount }
+    : { ...plan, ...limits };
 }
 
 async function listTransactions(db, userId) {
@@ -138,7 +137,7 @@ async function createInvestment(request, env, userId) {
   const product = normalizeBotPlanRange(productId, {
     ...storedProduct,
     name: normalizeBotPlanName(productId, storedProduct.name),
-  });
+  }, isTier);
   const minimum = Math.max(1000, Number(isTier ? product.min_investment : product.min_amount));
   const maximum = Number(isTier ? product.max_investment : product.max_amount);
   if (Number.isFinite(minimum) && amount < minimum) return json({ error: `Minimum investment is $${minimum}.` }, 400);

@@ -1,6 +1,7 @@
 import supabase from './db-client.js';
 import { getUsdWallet, requireUser as authUser, first } from './helpers.js';
 import { createNotification } from './notification-service.js';
+import { getBotPlanLimits } from './plan-data.js';
 
 async function requireUser(req) {
   return authUser(supabase, req);
@@ -77,9 +78,11 @@ export default async function handler(req, res) {
       const tier = first(tierRows);
       if (!tier) return res.status(404).json({ error: 'Tier not found' });
 
-      // Validate amount within tier limits
-      if (amt < Math.max(1000, Number(tier.min_investment))) return res.status(400).json({ error: `Minimum investment is $${Math.max(1000, Number(tier.min_investment))}` });
-      if (amt > Number(tier.max_investment)) return res.status(400).json({ error: `Maximum investment is $${tier.max_investment}` });
+      const botLimits = getBotPlanLimits(tier.id);
+      const minimum = botLimits?.min_amount ?? Math.max(1000, Number(tier.min_investment));
+      const maximum = botLimits ? botLimits.max_amount : Number(tier.max_investment);
+      if (amt < minimum) return res.status(400).json({ error: `Minimum investment is $${minimum}` });
+      if (maximum != null && amt > maximum) return res.status(400).json({ error: `Maximum investment is $${maximum}` });
 
       // Check available balance
       const wallet = await getUsdWallet(supabase, user.id);
@@ -99,7 +102,7 @@ export default async function handler(req, res) {
       const { data: invData } = await supabase.from('investments').insert({
         user_id: user.id,
         tier_id: tier.id,
-        plan_name: tier.name,
+        plan_name: ['Pulse Scalper', 'Momentum Grid', 'Trend Engine', 'Quant Alpha'][Number(tier.id) - 1] || tier.name,
         amount: amt,
         duration_days: tier.duration_days,
         start_date: now.toISOString(),

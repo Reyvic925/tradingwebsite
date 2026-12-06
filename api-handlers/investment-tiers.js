@@ -1,4 +1,5 @@
 import supabase from './db-client.js';
+import { getBotPlanLimits, getDefaultPlans } from './plan-data.js';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -17,7 +18,17 @@ export default async function handler(req, res) {
       .order('tier_level', { ascending: true });
 
     if (error) throw error;
-    return res.status(200).json(data || []);
+    const defaultPlans = new Map(getDefaultPlans().map((plan) => [plan.id, plan]));
+    const tiers = (data || []).map((tier) => {
+      const plan = defaultPlans.get(Number(tier.id));
+      const limits = getBotPlanLimits(tier.id);
+      return {
+        ...tier,
+        ...(plan ? { name: plan.name } : {}),
+        ...(limits ? { min_investment: limits.min_amount, max_investment: limits.max_amount } : {}),
+      };
+    });
+    return res.status(200).json(tiers);
   } catch (err) {
     console.error('[investment-tiers] error', err);
     return res.status(500).json({ error: String(err?.message || err) });

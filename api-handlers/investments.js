@@ -1,6 +1,7 @@
 import supabase from './db-client.js';
 import { createNotification } from './notification-service.js';
 import { getUsdWallet, first, findById, requireUser as authUser } from './helpers.js';
+import { getBotPlanLimits } from './plan-data.js';
 
 const BOT_PLAN_NAMES = {
   1: 'Pulse Scalper',
@@ -14,13 +15,8 @@ function botPlanName(id, fallback) {
 }
 
 function botPlanRange(id, plan) {
-  const ranges = {
-    1: { min_amount: 1000, max_amount: 4999 },
-    2: { min_amount: 5000, max_amount: 24999 },
-    3: { min_amount: 25000, max_amount: 49999 },
-    4: { min_amount: 50000, max_amount: null },
-  };
-  return ranges[Number(id)] ? { ...plan, ...ranges[Number(id)] } : plan;
+  const limits = getBotPlanLimits(id);
+  return limits ? { ...plan, ...limits } : plan;
 }
 
 async function requireUser(req) {

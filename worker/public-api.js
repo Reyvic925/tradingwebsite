@@ -1,6 +1,6 @@
 import { quoteMarkets } from './market-quotes.js';
 import { selectableMarketsSql, getCatalogMarket } from '../shared/market-catalog.js';
-import { getDefaultPlans } from '../api-handlers/plan-data.js';
+import { getBotPlanLimits, getDefaultPlans } from '../api-handlers/plan-data.js';
 
 const CLASS_MAP = {
   usa: ['stock', 'etf'],
@@ -95,17 +95,11 @@ const BOT_PLAN_TAGLINES = {
 function normalizeBotPlan(plan) {
   if (!plan) return plan;
   const id = Number(plan.id);
-  const botRanges = {
-    1: { min_amount: 1000, max_amount: 4999 },
-    2: { min_amount: 5000, max_amount: 24999 },
-    3: { min_amount: 25000, max_amount: 49999 },
-    4: { min_amount: 50000, max_amount: null },
-  };
   return {
     ...plan,
     name: BOT_PLAN_NAMES[id] || plan.name,
     tagline: BOT_PLAN_TAGLINES[id] || plan.tagline,
-    ...((botRanges[id] || {})),
+    ...(getBotPlanLimits(id) || {}),
   };
 }
 

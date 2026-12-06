@@ -1,3 +1,14 @@
+const BOT_PLAN_LIMITS = {
+  1: { min_amount: 1000, max_amount: 4999 },
+  2: { min_amount: 5000, max_amount: 24999 },
+  3: { min_amount: 25000, max_amount: 49999 },
+  4: { min_amount: 50000, max_amount: null },
+};
+
+export function getBotPlanLimits(id) {
+  return BOT_PLAN_LIMITS[Number(id)] || null;
+}
+
 export function getDefaultPlans() {
   return [
     { id: 1, name: 'Pulse Scalper', tagline: 'Fast entries across high-liquidity markets', min_amount: 1000, max_amount: 4999, daily_rate: 2.5, duration_days: 6, total_return: 275, featured: false },
