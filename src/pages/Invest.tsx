@@ -18,6 +18,18 @@ export default function Invest() {
   const [busy, setBusy] = useState<number | null>(null);
   const [selectedInvestment, setSelectedInvestment] = useState<Investment | null>(null);
 
+  const botPlanNames: Record<number, string> = {
+    1: 'Pulse Scalper',
+    2: 'Momentum Grid',
+    3: 'Trend Engine',
+    4: 'Quant Alpha',
+  };
+
+  const normalizePlan = (plan: Plan): Plan => ({
+    ...plan,
+    name: botPlanNames[plan.id] || plan.name,
+  });
+
   const load = async (showLoading = true) => {
     try {
       if (showLoading) setLoading(true);
@@ -26,8 +38,11 @@ export default function Invest() {
         apiList<Investment>('/api/investments'),
         apiGet<Wallet>('/api/wallet').catch(() => null),
       ]);
-      setPlans(asList(p));
-      setInvestments(asList(i));
+      setPlans(asList<Plan>(p).map(normalizePlan));
+      setInvestments(asList<Investment>(i).map((investment) => ({
+        ...investment,
+        plan_name: botPlanNames[Number(investment.plan_id)] || investment.plan_name,
+      })));
       if (w) setWallet(w);
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : 'Failed to load plans');

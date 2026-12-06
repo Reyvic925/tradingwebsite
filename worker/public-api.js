@@ -78,6 +78,30 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
   },
 });
 
+const BOT_PLAN_NAMES = {
+  1: 'Pulse Scalper',
+  2: 'Momentum Grid',
+  3: 'Trend Engine',
+  4: 'Quant Alpha',
+};
+
+const BOT_PLAN_TAGLINES = {
+  1: 'Fast entries across high-liquidity markets',
+  2: 'Adaptive grid trading for active cycles',
+  3: 'Multi-market trend and swing automation',
+  4: 'Private multi-asset quantitative mandate',
+};
+
+function normalizeBotPlan(plan) {
+  if (!plan) return plan;
+  const id = Number(plan.id);
+  return {
+    ...plan,
+    name: BOT_PLAN_NAMES[id] || plan.name,
+    tagline: BOT_PLAN_TAGLINES[id] || plan.tagline,
+  };
+}
+
 export function selectPublicDatabase(env) {
   const mode = String(env.PUBLIC_API_DATABASE || 'production').trim().toLowerCase();
   if (mode === 'production') {
@@ -112,7 +136,7 @@ async function landing(db) {
     features: features.length ? features : DEFAULT_FEATURES,
     partners: partners.length ? partners : DEFAULT_PARTNERS,
     stats: stats.length ? stats : DEFAULT_STATS,
-    plans: plansResult.length ? plansResult : getDefaultPlans(),
+    plans: (plansResult.length ? plansResult : getDefaultPlans()).map(normalizeBotPlan),
     testimonials: testimonials.length ? testimonials : DEFAULT_TESTIMONIALS,
   });
 }
@@ -120,7 +144,7 @@ async function landing(db) {
 async function plans(db) {
   const result = await db.prepare('SELECT * FROM plans ORDER BY id ASC').all();
   const rowsResult = result.results || [];
-  return json(rowsResult.length ? rowsResult : getDefaultPlans());
+  return json((rowsResult.length ? rowsResult : getDefaultPlans()).map(normalizeBotPlan));
 }
 
 async function investmentTiers(db) {
@@ -129,7 +153,10 @@ async function investmentTiers(db) {
     WHERE simulation_enabled = 1
     ORDER BY tier_level ASC
   `).all();
-  const tiers = result.results || [];
+  const tiers = (result.results || []).map((tier) => ({
+    ...tier,
+    name: BOT_PLAN_NAMES[Number(tier.id)] || tier.name,
+  }));
   return json(tiers.length ? tiers : [
     { id: 1, name: 'Pulse Scalper', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 200, max_investment: 999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },
     { id: 2, name: 'Momentum Grid', tier_level: 2, percent_return: 22, duration_days: 45, min_investment: 1000, max_investment: 4999, roi_min: 22, roi_max: 28, volatility_min: 6, volatility_max: 12, simulation_enabled: 1 },

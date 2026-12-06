@@ -2,6 +2,17 @@ import supabase from './db-client.js';
 import { createNotification } from './notification-service.js';
 import { getUsdWallet, first, findById, requireUser as authUser } from './helpers.js';
 
+const BOT_PLAN_NAMES = {
+  1: 'Pulse Scalper',
+  2: 'Momentum Grid',
+  3: 'Trend Engine',
+  4: 'Quant Alpha',
+};
+
+function botPlanName(id, fallback) {
+  return BOT_PLAN_NAMES[Number(id)] || fallback || 'Bot trading';
+}
+
 async function requireUser(req) {
   return authUser(supabase, req);
 }
@@ -41,7 +52,12 @@ export default async function handler(req, res) {
         ]);
 
         return res.status(200).json({
-          investment: { ...investment, tier_details: tier, plan },
+          investment: {
+            ...investment,
+            plan_name: botPlanName(investment.plan_id || investment.tier_id, tier?.name || plan?.name || investment.plan_name),
+            tier_details: tier ? { ...tier, name: botPlanName(investment.tier_id, tier.name) } : tier,
+            plan: plan ? { ...plan, name: botPlanName(investment.plan_id, plan.name) } : plan,
+          },
           transactions: transactions || [],
           userTier: profile?.tier || tier?.name || plan?.name || investment.plan_name || 'Member',
           lockedBalance: Number(profile?.locked_balance || 0),
@@ -62,7 +78,8 @@ export default async function handler(req, res) {
       // the allocation list and investment detail to disagree.
       const out = (investments || []).map((inv) => ({
         ...inv,
-        plan: byId[inv.plan_id],
+        plan_name: botPlanName(inv.plan_id || inv.tier_id, inv.plan_name),
+        plan: byId[inv.plan_id] ? { ...byId[inv.plan_id], name: botPlanName(inv.plan_id, byId[inv.plan_id].name) } : undefined,
       }));
       return res.status(200).json(out);
     }
@@ -74,6 +91,7 @@ export default async function handler(req, res) {
 
       const plan = await findById(supabase, 'plans', plan_id);
       if (!plan) return res.status(400).json({ error: 'Unknown plan' });
+      plan.name = botPlanName(plan_id, plan.name);
       if (amt < Number(plan.min_amount)) return res.status(400).json({ error: `Minimum is $${plan.min_amount}` });
       if (plan.max_amount != null && amt > Number(plan.max_amount)) {
         return res.status(400).json({ error: `Maximum is $${plan.max_amount}` });

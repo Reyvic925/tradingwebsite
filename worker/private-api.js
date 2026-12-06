@@ -22,6 +22,17 @@ async function readBody(request) {
   }
 }
 
+const BOT_PLAN_NAMES = {
+  1: 'Pulse Scalper',
+  2: 'Momentum Grid',
+  3: 'Trend Engine',
+  4: 'Quant Alpha',
+};
+
+function normalizeBotPlanName(id, fallback) {
+  return BOT_PLAN_NAMES[Number(id)] || fallback || 'Bot trading';
+}
+
 async function listTransactions(db, userId) {
   const result = await db.prepare(`
     SELECT * FROM transactions
@@ -40,11 +51,16 @@ async function listInvestments(db, userId) {
   ]);
   const plans = new Map((planResult.results || []).map((plan) => [Number(plan.id), plan]));
   const tiers = new Map((tierResult.results || []).map((tier) => [Number(tier.id), tier]));
-  return json((investmentResult.results || []).map((investment) => ({
-    ...investment,
-    plan: plans.get(Number(investment.plan_id)) || null,
-    tier_details: tiers.get(Number(investment.tier_id)) || null,
-  })));
+  return json((investmentResult.results || []).map((investment) => {
+    const plan = plans.get(Number(investment.plan_id)) || null;
+    const normalizedPlanName = normalizeBotPlanName(investment.plan_id, investment.plan_name);
+    return {
+      ...investment,
+      plan_name: normalizedPlanName,
+      plan: plan ? { ...plan, name: normalizedPlanName } : null,
+      tier_details: tiers.get(Number(investment.tier_id)) || null,
+    };
+  }));
 }
 
 async function getInvestmentDetail(db, userId, investmentId) {
@@ -74,8 +90,14 @@ async function getInvestmentDetail(db, userId, investmentId) {
   ]);
   const transactions = transactionResult.results || [];
   const withdrawalPending = Boolean(pendingWithdrawal);
+  const normalizedPlanName = normalizeBotPlanName(investment.plan_id, tier?.name || plan?.name || investment.plan_name);
   return json({
-    investment: { ...investment, plan, tier_details: tier },
+    investment: {
+      ...investment,
+      plan_name: normalizedPlanName,
+      plan: plan ? { ...plan, name: normalizedPlanName } : null,
+      tier_details: tier ? { ...tier, name: normalizedPlanName } : null,
+    },
     transactions,
     userTier: profile?.tier || tier?.name || plan?.name || investment.plan_name || 'Member',
     lockedBalance: Number(profile?.locked_balance || 0),
@@ -114,7 +136,7 @@ async function createInvestment(request, env, userId) {
   const startDateIso = now.toISOString();
   const endDateIso = endDate.toISOString();
   const operationId = crypto.randomUUID();
-  const name = String(product.name || 'Investment');
+  const name = normalizeBotPlanName(isTier ? tierId : planId, product.name);
   const dailyRate = isTier ? null : Number(product.daily_rate || 0);
   const description = isTier
     ? `Initial investment of $${amount} in ${name} tier (${durationDays} days)`
@@ -172,7 +194,12 @@ async function createInvestment(request, env, userId) {
     subject: `Bot deployment confirmed: ${name}`,
     text: `Your ${name} bot deployment is active.\n\nAmount allocated\n${Number(amount).toFixed(2)} USD\n\nTrading cycle\n${durationDays} days\n\nSign in to review the bot performance, applicable terms, and current status.`,
   }, 'worker/private-api');
-  return json({ ...investment, plan: isTier ? null : product, tier_details: isTier ? product : null }, 201);
+  return json({
+    ...investment,
+    plan_name: name,
+    plan: isTier ? null : { ...product, name },
+    tier_details: isTier ? { ...product, name } : null,
+  }, 201);
 }
 
 async function handleInvestments(request, env, userId) {
