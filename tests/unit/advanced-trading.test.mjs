@@ -71,10 +71,12 @@ try {
   let position=db.sql.prepare('SELECT * FROM funded_positions WHERE id=?').get(filled.position.id);
   assert.equal(position.quantity,1);assert.equal(position.reserved_cash,100);assert.equal(position.realized_pnl,10);
   const reduce=buy({side:'sell',type:'limit',limit_price:120,quantity:1,reduce_only:true,position_id:position.id});
-  const reduced=await call('orders','POST',reduce);assert.equal(reduced.status,201);assert.equal((await reduced.json()).status,'pending');
+  const reduced=await call('orders','POST',reduce);assert.equal(reduced.status,201);const reducedOrder=await reduced.json();assert.equal(reducedOrder.status,'pending');
   setPrice('BTCUSD',120);await call('sync','POST',{});
   assert.equal(db.sql.prepare('SELECT status FROM funded_positions WHERE id=?').get(position.id).status,'closed');
   assert.equal(db.sql.prepare('SELECT realized_pnl FROM funded_positions WHERE id=?').get(position.id).realized_pnl,30);
+  const orderHistory=await(await call('orders')).json();
+  assert.equal(orderHistory.find(order=>order.id===reducedOrder.id).realized_pnl,20,'reduce-only order history exposes its realized net P&L');
 
   setPrice('BTCUSD',100);
   const trail=await(await call('orders','POST',buy({quantity:1,stop_loss:90,take_profit:130,trailing_percent:10}))).json();

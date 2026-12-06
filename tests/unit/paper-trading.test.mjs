@@ -149,6 +149,15 @@ try {
 
   const closed = await handlePaperTradingRequest(request('/api/paper/positions', userIds[0], 'DELETE', { id: positions[0].id }), env);
   assert.equal((await closed.json()).realized_pnl, 10);
+  const closeOrders = await (await handlePaperTradingRequest(request('/api/paper/orders', userIds[0]), env)).json();
+  const closeOrder = closeOrders.find((order) => order.type === 'close');
+  assert.equal(closeOrder.realized_pnl, 10, 'order snapshot exposes the close fill net P&L');
+  const pagedCloseOrders = await (await handlePaperTradingRequest(
+    request(`/api/paper/orders?before=${Number.MAX_SAFE_INTEGER}`, userIds[0]),
+    env,
+  )).json();
+  assert.equal(pagedCloseOrders.find((order) => order.id === closeOrder.id).realized_pnl, 10,
+    'paginated order history exposes the close fill net P&L');
   const afterClose = await (await handlePaperTradingRequest(request('/api/paper/account', userIds[0]), env)).json();
   assert.equal(afterClose.cash_balance, 100010);
   assert.equal(afterClose.reserved_cash, 0);

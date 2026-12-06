@@ -13,6 +13,21 @@ const key=(value)=>typeof value==='string'&&/^[a-zA-Z0-9_.:-]{8,100}$/.test(valu
 const positive=(value)=>Number.isFinite(Number(value))&&Number(value)>0;
 const nullable=(value)=>value===null||value===undefined||value===''?null:Number(value);
 const pendingStates="('pending','triggered')";
+const ordersWithRealizedPnl=`SELECT o.*,
+  CASE
+    WHEN o.type='close' THEN (
+      SELECT r.net_pnl FROM funded_reductions r
+      WHERE r.user_id=o.user_id AND r.id=substr(o.operation_id,7)
+      LIMIT 1
+    )
+    WHEN o.intent='reduce' THEN (
+      SELECT r.net_pnl FROM funded_reductions r
+      WHERE r.user_id=o.user_id AND r.client_request_id='reduce-order:'||o.id
+      LIMIT 1
+    )
+    ELSE NULL
+  END AS realized_pnl
+  FROM funded_orders o`;
 const utc=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value)?value.replace(' ','T')+'Z':value;
 const times=row=>Object.fromEntries(Object.entries(row).map(([name,value])=>[name,name.endsWith('_at')?utc(value):value]));
 async function ticketHash(token) {return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token)))).map(b=>b.toString(16).padStart(2,'0')).join('');}
@@ -273,7 +288,7 @@ export async function tradingSnapshot(db,userId) {
   const wallet=await db.prepare("SELECT available FROM wallets WHERE user_id=? AND currency='USD'").bind(userId).first();
   const [positions,orders,fills,alerts,prefs]=await Promise.all([
     db.prepare("SELECT * FROM funded_positions WHERE user_id=? AND status='open' ORDER BY id DESC").bind(userId).all(),
-    db.prepare("SELECT * FROM funded_orders WHERE user_id=? ORDER BY CASE WHEN status IN ('pending','triggered') THEN 0 ELSE 1 END,id DESC LIMIT 100").bind(userId).all(),
+    db.prepare(`${ordersWithRealizedPnl} WHERE o.user_id=? ORDER BY CASE WHEN o.status IN ('pending','triggered') THEN 0 ELSE 1 END,o.id DESC LIMIT 100`).bind(userId).all(),
     db.prepare('SELECT * FROM funded_fills WHERE user_id=? ORDER BY id DESC LIMIT 100').bind(userId).all(),
     db.prepare('SELECT * FROM funded_alerts WHERE user_id=? ORDER BY created_at DESC LIMIT 100').bind(userId).all(),preferences(db,userId),
   ]);
@@ -374,7 +389,7 @@ export async function handleAdvancedTradingRequest(request,env) {
     if(path==='/api/paper/positions'&&method==='GET')return json((await tradingSnapshot(db,user.id)).positions);
     if(path==='/api/paper/orders'&&method==='GET') {
       if(!url.searchParams.has('before'))return json((await tradingSnapshot(db,user.id)).orders);
-      const result=await db.prepare('SELECT * FROM funded_orders WHERE user_id=? AND id<? ORDER BY id DESC LIMIT 100').bind(user.id,Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER).all();return json((result.results||[]).map(times));
+      const result=await db.prepare(`${ordersWithRealizedPnl} WHERE o.user_id=? AND o.id<? ORDER BY o.id DESC LIMIT 100`).bind(user.id,Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER).all();return json((result.results||[]).map(times));
     }
     if(path==='/api/paper/fills'&&method==='GET') {
       const before=Number(url.searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
