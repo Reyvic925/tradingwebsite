@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowLeft, CalendarClock, CheckCircle2, Clock3, LockKeyhole, TrendingDown, TrendingUp, WalletCards } from 'lucide-react';
+import { ArrowLeft, CalendarClock, CheckCircle2, Clock3, LockKeyhole, TrendingDown, TrendingUp } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell';
 import BotCoreVisualizer from '../components/BotCoreVisualizer';
@@ -10,7 +10,7 @@ import { startVisibleInterval } from '../lib/visible-interval';
 
 type Transaction = { id?: number; type?: string; amount?: number; description?: string; created_at?: string; logged_at?: string };
 type Investment = { id: number; plan_id?: number; tier_id?: number; planName?: string; fundName?: string; plan_name?: string; initialAmount?: number; amount?: number; earned?: number; currentValue?: number; current_value?: number; startDate?: string; start_date?: string; endDate?: string; end_date?: string; status?: string; roiWithdrawn?: boolean; roi_withdrawn?: boolean; roiWithdrawalPending?: boolean; tier?: { duration_days?: number; roi_min?: number; roi_max?: number; volatility_min?: number; volatility_max?: number }; tier_details?: { duration_days?: number; roi_min?: number; roi_max?: number; volatility_min?: number; volatility_max?: number }; plan?: { name?: string; duration_days?: number; total_return?: number }; lastTransactions?: Transaction[] };
-type InvestmentDetailResponse = { investment: Investment; transactions: Transaction[]; userTier?: string; lockedBalance?: number; withdrawalPending?: boolean };
+type InvestmentDetailResponse = { investment: Investment; transactions: Transaction[]; lockedBalance?: number; withdrawalPending?: boolean };
 type Tab = 'activity' | 'withdrawal' | 'details';
 
 const dateLabel = (value?: string, time = false) => value ? new Date(value).toLocaleString(undefined, time ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }) : '—';
@@ -33,10 +33,10 @@ function normalizeInvestment(investment: Investment, transactions: Transaction[]
 
 export default function InvestmentDetail() {
   const { id } = useParams(); const navigate = useNavigate();
-  const [investment, setInvestment] = useState<Investment | null>(null); const [userTier, setUserTier] = useState('Member'); const [lockedBalance, setLockedBalance] = useState(0);
+  const [investment, setInvestment] = useState<Investment | null>(null); const [lockedBalance, setLockedBalance] = useState(0);
   const [loading, setLoading] = useState(true); const [error, setError] = useState(''); const [tab, setTab] = useState<Tab>('activity'); const [flash, setFlash] = useState<'gain' | 'loss' | null>(null);
   const lastValue = useRef<number | null>(null);
-  useEffect(() => { let active = true; let firstLoad = true; let flashTimer: ReturnType<typeof setTimeout> | undefined; const load = async (initial = false) => { try { if (initial) setLoading(true); const data = await apiGet<InvestmentDetailResponse>(`/api/investments?id=${encodeURIComponent(id || '')}`); if (!active) return; const match = normalizeInvestment(data.investment, data.transactions || [], data.withdrawalPending); const nextValue = Number(match.currentValue ?? match.initialAmount ?? 0); if (lastValue.current !== null && lastValue.current !== nextValue) { setFlash(nextValue > lastValue.current ? 'gain' : 'loss'); clearTimeout(flashTimer); flashTimer = setTimeout(() => active && setFlash(null), 1250); } lastValue.current = nextValue; setInvestment(match); setUserTier(data.userTier || 'Member'); setLockedBalance(Number(data.lockedBalance || 0)); setError(''); } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Failed to load bot deployment'); } finally { if (active && initial) setLoading(false); } }; const stopPolling = startVisibleInterval(() => { const initial = firstLoad; firstLoad = false; return load(initial); }, 10000); return () => { active = false; stopPolling(); clearTimeout(flashTimer); }; }, [id]);
+  useEffect(() => { let active = true; let firstLoad = true; let flashTimer: ReturnType<typeof setTimeout> | undefined; const load = async (initial = false) => { try { if (initial) setLoading(true); const data = await apiGet<InvestmentDetailResponse>(`/api/investments?id=${encodeURIComponent(id || '')}`); if (!active) return; const match = normalizeInvestment(data.investment, data.transactions || [], data.withdrawalPending); const nextValue = Number(match.currentValue ?? match.initialAmount ?? 0); if (lastValue.current !== null && lastValue.current !== nextValue) { setFlash(nextValue > lastValue.current ? 'gain' : 'loss'); clearTimeout(flashTimer); flashTimer = setTimeout(() => active && setFlash(null), 1250); } lastValue.current = nextValue; setInvestment(match); setLockedBalance(Number(data.lockedBalance || 0)); setError(''); } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : 'Failed to load bot deployment'); } finally { if (active && initial) setLoading(false); } }; const stopPolling = startVisibleInterval(() => { const initial = firstLoad; firstLoad = false; return load(initial); }, 10000); return () => { active = false; stopPolling(); clearTimeout(flashTimer); }; }, [id]);
   const summary = useMemo(() => { if (!investment) return null; const principal = Number(investment.initialAmount || 0); const current = Number(investment.currentValue ?? principal); const pnl = current - principal; const start = investment.startDate ? new Date(investment.startDate).getTime() : Date.now(); const end = investment.endDate ? new Date(investment.endDate).getTime() : start; const progress = investment.status === 'active' ? Math.min(100, Math.max(0, ((Date.now() - start) / Math.max(1, end - start)) * 100)) : 100; const duration = Math.max(1, Math.ceil((end - start) / 86400000)); return { principal, current, pnl, roi: principal ? pnl / principal * 100 : 0, progress, duration, elapsed: Math.min(duration, Math.floor(duration * progress / 100)) }; }, [investment]);
   const transactions = useMemo(() => [...(investment?.lastTransactions || [])].sort((a, b) => new Date(b.created_at || b.logged_at || 0).getTime() - new Date(a.created_at || a.logged_at || 0).getTime()), [investment]);
   const activityTotals = useMemo(() => transactions.filter(isActivityTick).reduce((totals, tx) => { const amount = signedAmount(tx); if (amount >= 0) totals.gains += amount; else totals.losses += Math.abs(amount); return totals; }, { gains: 0, losses: 0 }), [transactions]);
@@ -87,7 +87,6 @@ export default function InvestmentDetail() {
             <Metric icon={TrendingDown} label="Losses" value={formatMoney(activityTotals.losses)} tone="text-rose-300" />
             <Metric icon={Clock3} label="Duration elapsed" value={`Day ${summary.elapsed} of ${summary.duration}`} sub={`${summary.progress.toFixed(0)}% complete`} />
             <Metric icon={CalendarClock} label="Maturity date" value={dateLabel(investment.endDate, true)} />
-            <Metric icon={WalletCards} label="Account tier" value={userTier} />
           </div>
           <Chart data={chart} principal={summary.principal} />
           <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
