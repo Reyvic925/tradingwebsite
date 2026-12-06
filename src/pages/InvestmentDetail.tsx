@@ -87,7 +87,7 @@ export default function InvestmentDetail() {
             <Metric icon={TrendingDown} label="Losses" value={formatMoney(activityTotals.losses)} tone="text-rose-300" />
             <Metric icon={Clock3} label="Duration elapsed" value={`Day ${summary.elapsed} of ${summary.duration}`} sub={`${summary.progress.toFixed(0)}% complete`} />
             <Metric icon={CalendarClock} label="Maturity date" value={dateLabel(investment.endDate, true)} />
-            <Metric icon={WalletCards} label="Current tier" value={userTier} />
+            <Metric icon={WalletCards} label="Account tier" value={userTier} />
           </div>
           <Chart data={chart} principal={summary.principal} />
           <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5">
@@ -131,7 +131,45 @@ export default function InvestmentDetail() {
 
 function Metric({ icon: Icon, label, value, sub, tone = 'text-white' }: { icon: typeof TrendingUp; label: string; value: string; sub?: string; tone?: string }) { return <div className="rounded-lg border border-white/10 bg-white/[0.025] p-4"><div className="flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-stone-500"><span>{label}</span><Icon size={15} /></div><div className={`mt-3 font-mono text-lg ${tone}`}>{value}</div>{sub && <div className="mt-1 text-xs text-stone-500">{sub}</div>}</div>; }
 function Chart({ data, principal }: { data: Array<{ label: string; value: number }>; principal: number }) { return <div className="mt-6 rounded-xl border border-white/10 bg-white/[0.025] p-4 sm:p-5"><div className="mb-4 flex items-center justify-between"><div><div className="text-[10px] uppercase tracking-[0.22em] text-stone-500">Performance</div><div className="mt-1 text-sm text-stone-300">Bot capital value over time</div></div><div className="text-xs text-stone-500">Break-even: {formatMoney(principal)}</div></div><div className="h-64"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data}><defs><linearGradient id="investmentValue" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#fbbf24" stopOpacity={0.4} /><stop offset="100%" stopColor="#fbbf24" stopOpacity={0} /></linearGradient></defs><CartesianGrid stroke="#ffffff" strokeOpacity={0.06} vertical={false} /><XAxis dataKey="label" hide /><YAxis width={72} tickFormatter={(v) => `$${Number(v).toLocaleString()}`} tick={{ fill: '#78716c', fontSize: 10 }} axisLine={false} tickLine={false} /><Tooltip contentStyle={{ background: '#101722', border: '1px solid rgba(255,255,255,.12)', borderRadius: 8 }} formatter={(value) => [formatMoney(Number(value ?? 0)), 'Value']} /><ReferenceLine y={principal} stroke="#94a3b8" strokeDasharray="4 4" /><Area type="monotone" dataKey="value" stroke="#fbbf24" strokeWidth={2} fill="url(#investmentValue)" /></AreaChart></ResponsiveContainer></div></div>; }
-function Activity({ transactions, currentValue }: { transactions: Transaction[]; currentValue: number }) { return <div className="mt-5">{transactions.length ? <div className="space-y-2">{transactions.map((tx, i) => { const amount = signedAmount(tx); return <div key={`${tx.id || 'tx'}-${i}`} className="grid grid-cols-[1fr_auto] gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-sm sm:grid-cols-[1.3fr_1fr_0.7fr]"><div><div className="font-medium text-stone-200">{(tx.description || tx.type || 'Transaction')}</div><div className="mt-1 text-xs text-stone-500">{dateLabel(tx.created_at || tx.logged_at)}</div></div><div className={`self-center font-mono ${amount >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{amount >= 0 ? '+' : '-'}{formatMoney(Math.abs(amount))}</div><div className="hidden self-center text-right font-mono text-xs text-stone-500 sm:block">Live: {formatMoney(currentValue)}</div></div>; })}</div> : <div className="py-8 text-center text-sm text-stone-500">No activity has been recorded yet.</div>}</div>; }
+function Activity({ transactions, currentValue }: { transactions: Transaction[]; currentValue: number }) {
+  return (
+    <div className="mt-5">
+      {transactions.length ? (
+        <div
+          role="region"
+          aria-label="Transaction log entries"
+          tabIndex={0}
+          className="max-h-[45rem] overflow-y-auto overscroll-contain pr-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-300/50"
+        >
+          <div className="space-y-2">
+            {transactions.map((tx, i) => {
+              const amount = signedAmount(tx);
+              return (
+                <div
+                  key={`${tx.id || 'tx'}-${i}`}
+                  className="grid h-16 grid-cols-[1fr_auto] items-center gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3 text-sm sm:grid-cols-[1.3fr_1fr_0.7fr]"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-stone-200">{tx.description || tx.type || 'Transaction'}</div>
+                    <div className="mt-1 whitespace-nowrap text-xs text-stone-500">{dateLabel(tx.created_at || tx.logged_at)}</div>
+                  </div>
+                  <div className={`self-center whitespace-nowrap font-mono ${amount >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {amount >= 0 ? '+' : '-'}{formatMoney(Math.abs(amount))}
+                  </div>
+                  <div className="hidden self-center whitespace-nowrap text-right font-mono text-xs text-stone-500 sm:block">
+                    Live: {formatMoney(currentValue)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="py-8 text-center text-sm text-stone-500">No activity has been recorded yet.</div>
+      )}
+    </div>
+  );
+}
 function Withdrawal({ live, withdrawn, pending, locked, onWithdraw }: { live: boolean; withdrawn: boolean; pending: boolean; locked: number; onWithdraw: () => void }) {
   const { id } = useParams();
   const [busy, setBusy] = useState(false);

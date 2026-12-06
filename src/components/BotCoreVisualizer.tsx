@@ -36,7 +36,7 @@ function formatEventTime(value?: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime())
     ? 'Time unavailable'
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
 }
 
 export default function BotCoreVisualizer({
