@@ -40,7 +40,7 @@ const DEFAULT_FEATURES = [
   { id: 8, title: 'Mobile-friendly', description: 'A full terminal experience on any screen, no download required.', icon: 'mobile' },
   { id: 9, title: 'Bank-grade SSL', description: 'TLS 1.3 encryption and hardware-backed session keys.', icon: 'ssl' },
   { id: 10, title: 'Transparent Fees', description: 'Published spreads and commissions. No overnight surprises.', icon: 'fees' },
-  { id: 11, title: 'Auto-reinvestment', description: 'Compound matured plan payouts back into the next cycle.', icon: 'reinvest' },
+  { id: 11, title: 'Auto-reinvestment', description: 'Deploy matured bot profits into your next trading cycle.', icon: 'reinvest' },
   { id: 12, title: 'Social Trading', description: 'Allocate capital to verified lead traders and copy their book.', icon: 'social' },
 ];
 
@@ -66,7 +66,7 @@ const DEFAULT_STATS = [
 const DEFAULT_TESTIMONIALS = [
   { id: 1, name: 'Marcus Hale', country: 'United States', amount: 184200, quote: 'The desk feels like a bulge-bracket prime.', video_url: '/videos/testimonial-1.mp4', avatar_url: '/images/avatar-1.jpg', role: 'Family office principal' },
   { id: 2, name: 'Elena Voss', country: 'Germany', amount: 96250, quote: 'Stop-loss filled within a tick of my level.', video_url: '/videos/testimonial-2.mp4', avatar_url: '/images/avatar-2.jpg', role: 'Systematic trader' },
-  { id: 3, name: 'Kenji Nakamura', country: 'Japan', amount: 241800, quote: 'Gold plan compounded exactly as advertised.', video_url: '/videos/testimonial-3.mp4', avatar_url: '/images/avatar-3.jpg', role: 'Private investor' },
+  { id: 3, name: 'Kenji Nakamura', country: 'Japan', amount: 241800, quote: 'The Trend Engine completed its cycle exactly as displayed.', video_url: '/videos/testimonial-3.mp4', avatar_url: '/images/avatar-3.jpg', role: 'Private investor' },
   { id: 4, name: 'Sofia Alvarez', country: 'Spain', amount: 67340, quote: 'Copying two lead traders while I run FX.', video_url: '/videos/testimonial-4.mp4', avatar_url: '/images/avatar-4.jpg', role: 'FX specialist' },
 ];
 
@@ -131,9 +131,9 @@ async function investmentTiers(db) {
   `).all();
   const tiers = result.results || [];
   return json(tiers.length ? tiers : [
-    { id: 1, name: 'Starter', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 200, max_investment: 999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },
-    { id: 2, name: 'Silver', tier_level: 2, percent_return: 22, duration_days: 45, min_investment: 1000, max_investment: 4999, roi_min: 22, roi_max: 28, volatility_min: 6, volatility_max: 12, simulation_enabled: 1 },
-    { id: 3, name: 'Gold', tier_level: 3, percent_return: 30, duration_days: 60, min_investment: 5000, max_investment: 24999, roi_min: 30, roi_max: 38, volatility_min: 8, volatility_max: 14, simulation_enabled: 1 },
+    { id: 1, name: 'Pulse Scalper', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 200, max_investment: 999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },
+    { id: 2, name: 'Momentum Grid', tier_level: 2, percent_return: 22, duration_days: 45, min_investment: 1000, max_investment: 4999, roi_min: 22, roi_max: 28, volatility_min: 6, volatility_max: 12, simulation_enabled: 1 },
+    { id: 3, name: 'Trend Engine', tier_level: 3, percent_return: 30, duration_days: 60, min_investment: 5000, max_investment: 24999, roi_min: 30, roi_max: 38, volatility_min: 8, volatility_max: 14, simulation_enabled: 1 },
   ]);
 }
 

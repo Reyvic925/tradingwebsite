@@ -20,7 +20,7 @@ export default function TermsOfService() {
           <div className="mx-auto max-w-5xl">
             <div className="text-[11px] uppercase tracking-[0.24em] text-amber-300/70">Legal / 01</div>
             <h1 className="mt-4 max-w-3xl font-display text-5xl leading-none sm:text-7xl">Terms of Service</h1>
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-stone-400">These terms govern access to The Prime Markets platform, its trading tools, investment products, and client support services.</p>
+            <p className="mt-6 max-w-2xl text-base leading-relaxed text-stone-400">These terms govern access to The Prime Markets platform, its trading tools, bot trading products, and client support services.</p>
             <div className="mt-8 flex items-center gap-2 text-xs uppercase tracking-[0.16em] text-stone-500"><ShieldCheck size={16} className="text-amber-300" /> Effective 22 August 2026</div>
           </div>
         </section>

@@ -165,13 +165,22 @@ export default function App() {
               }
             />
             <Route
-              path="/app/invest"
+              path="/app/bot-trading"
               element={
                 <ProtectedRoute>
                   <Invest />
                 </ProtectedRoute>
               }
             />
+            <Route
+              path="/app/bot-trading/:id"
+              element={
+                <ProtectedRoute>
+                  <InvestmentDetail />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/app/invest" element={<Navigate to="/app/bot-trading" replace />} />
             <Route
               path="/app/invest/:id"
               element={

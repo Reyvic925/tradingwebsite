@@ -12,7 +12,7 @@ const nav = [
   { to: '/app/admin/kyc', label: 'KYC', icon: FileCheck2 },
   { to: '/app/admin/deposits', label: 'Deposits', icon: ArrowUpRight },
   { to: '/app/admin/withdrawals', label: 'Withdrawals', icon: ArrowDownLeft },
-  { to: '/app/admin/roi-approvals', label: 'ROI Approvals', icon: Landmark },
+  { to: '/app/admin/roi-approvals', label: 'Bot Profit Approvals', icon: Landmark },
 ];
 
 export default function AdminShell({ children, title }: { children: React.ReactNode; title: string }) {

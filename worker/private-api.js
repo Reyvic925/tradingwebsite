@@ -157,8 +157,8 @@ async function createInvestment(request, env, userId) {
       INSERT INTO notifications (user_id, title, body, read)
       SELECT user_id, ?, ?, 0 FROM investments WHERE operation_id = ?
     `).bind(
-      `Investment confirmation for ${name}`,
-      `Your investment in ${name} has been created.\n\nAmount allocated\n${Number(amount).toFixed(2)} USD\n\nInvestment term\n${durationDays} days\n\nSign in to review the investment details, applicable terms, and current status.`,
+      `Bot deployment confirmed: ${name}`,
+      `Your ${name} bot deployment is active.\n\nAmount allocated\n${Number(amount).toFixed(2)} USD\n\nTrading cycle\n${durationDays} days\n\nSign in to review the bot performance, applicable terms, and current status.`,
       operationId,
     ),
   ]);
@@ -169,8 +169,8 @@ async function createInvestment(request, env, userId) {
   const investment = results[1]?.results?.[0];
   if (!investment) throw new Error('Investment debit succeeded but no investment row was created.');
   await sendUserEmail(env, userId, {
-    subject: `Investment confirmation for ${name}`,
-    text: `Your investment in ${name} has been created.\n\nAmount allocated\n${Number(amount).toFixed(2)} USD\n\nInvestment term\n${durationDays} days\n\nSign in to review the investment details, applicable terms, and current status.`,
+    subject: `Bot deployment confirmed: ${name}`,
+    text: `Your ${name} bot deployment is active.\n\nAmount allocated\n${Number(amount).toFixed(2)} USD\n\nTrading cycle\n${durationDays} days\n\nSign in to review the bot performance, applicable terms, and current status.`,
   }, 'worker/private-api');
   return json({ ...investment, plan: isTier ? null : product, tier_details: isTier ? product : null }, 201);
 }

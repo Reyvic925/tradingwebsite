@@ -26,7 +26,7 @@ export default function InvestmentTierSelector({ wallet_available, onInvestmentC
         setTiers(tiers as InvestmentTier[]);
       }
     } catch (e: unknown) {
-      setMsg(e instanceof Error ? e.message : 'Failed to load investment tiers');
+      setMsg(e instanceof Error ? e.message : 'Failed to load bot trading plans');
     } finally {
       setLoading(false);
     }
@@ -46,11 +46,11 @@ export default function InvestmentTierSelector({ wallet_available, onInvestmentC
     setMsg('');
     try {
       await apiSend('/api/investments', 'POST', { tier_id: tier.id, amount: amt });
-      setMsg(`Invested ${formatMoney(amt)} in ${tier.name} tier`);
+      setMsg(`Deployed ${formatMoney(amt)} to ${tier.name}`);
       setAmount((s) => ({ ...s, [(tier.id || 0)]: '' }));
       onInvestmentCreated?.();
     } catch (e: unknown) {
-      setMsg(e instanceof Error ? e.message : 'Investment creation failed');
+      setMsg(e instanceof Error ? e.message : 'Bot deployment failed');
     } finally {
       setBusy(null);
     }
@@ -58,7 +58,7 @@ export default function InvestmentTierSelector({ wallet_available, onInvestmentC
 
   return (
     <div>
-      <h2 className="text-sm uppercase tracking-[0.18em] text-stone-400">Investment tiers</h2>
+      <h2 className="text-sm uppercase tracking-[0.18em] text-stone-400">Bot trading plans</h2>
       {msg && <div className="mt-4 rounded-sm border border-amber-400/20 bg-amber-400/5 px-3 py-2 text-sm text-amber-100">{msg}</div>}
       {loading && <div className="mt-4 h-32 animate-pulse rounded-md bg-white/5" />}
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -82,7 +82,7 @@ export default function InvestmentTierSelector({ wallet_available, onInvestmentC
               onClick={() => invest(tier)}
               className="mt-2 w-full rounded-sm bg-amber-400 py-2 text-xs font-semibold uppercase tracking-widest text-[#1a1304] disabled:opacity-60"
             >
-              {busy === (tier.id || null) ? 'Investing…' : 'Invest'}
+              {busy === (tier.id || null) ? 'Deploying…' : 'Deploy bot'}
             </button>
           </div>
         ))}

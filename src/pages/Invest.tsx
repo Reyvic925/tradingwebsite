@@ -48,7 +48,7 @@ export default function Invest() {
     setMsg('');
     try {
       await apiSend('/api/investments', 'POST', { plan_id: plan.id, amount: amt });
-      setMsg(`Allocated ${formatMoney(amt)} to ${plan.name}`);
+      setMsg(`Deployed ${formatMoney(amt)} to ${plan.name}`);
       load();
     } catch (e: unknown) {
       setMsg(e instanceof Error ? e.message : 'Subscription failed');
@@ -61,8 +61,8 @@ export default function Invest() {
     <AppShell>
       <div className="flex items-end justify-between">
         <div>
-          <div className="text-[11px] uppercase tracking-[0.24em] text-amber-300/70">Yield desk</div>
-          <h1 className="font-display text-4xl">Investment plans</h1>
+          <div className="text-[11px] uppercase tracking-[0.24em] text-amber-300/70">Automated trading desk</div>
+          <h1 className="font-display text-4xl">Bot trading plans</h1>
         </div>
         <div className="text-right">
           <div className="text-[10px] uppercase tracking-widest text-stone-500">Available</div>
@@ -91,13 +91,13 @@ export default function Invest() {
               onClick={() => subscribe(p)}
               className="mt-3 w-full rounded-sm bg-amber-400 py-2 text-xs font-semibold uppercase tracking-widest text-[#1a1304] disabled:opacity-60"
             >
-              {busy === p.id ? 'Allocating…' : 'Subscribe'}
+              {busy === p.id ? 'Deploying…' : 'Deploy bot'}
             </button>
           </div>
         ))}
       </div>
 
-      <h2 className="mt-12 text-sm uppercase tracking-[0.18em] text-stone-400">Your allocations</h2>
+      <h2 className="mt-12 text-sm uppercase tracking-[0.18em] text-stone-400">Your bot deployments</h2>
       <div className="mt-4 overflow-x-auto rounded-md border border-white/5">
         <div className="hidden md:block">
           <table className="w-full min-w-[680px] text-left text-sm">
@@ -116,15 +116,15 @@ export default function Invest() {
                   key={i.id}
                   role="button"
                   tabIndex={0}
-                  onClick={() => navigate(`/app/invest/${i.id}`)}
+                  onClick={() => navigate(`/app/bot-trading/${i.id}`)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
-                      navigate(`/app/invest/${i.id}`);
+                      navigate(`/app/bot-trading/${i.id}`);
                     }
                   }}
                   className="cursor-pointer border-t border-white/5 transition-all duration-200 hover:bg-white/5 focus:bg-white/5 focus:outline-none"
-                  aria-label={`Open investment details for ${i.plan_name}`}
+                  aria-label={`Open bot trading details for ${i.plan_name}`}
                 >
                   <td className="px-5 py-3">
                     <div className="flex items-center justify-between gap-3">
@@ -141,7 +141,7 @@ export default function Invest() {
                 </tr>
               ))}
               {!investments.length && (
-                <tr><td colSpan={5} className="px-5 py-8 text-center text-stone-500">No active plans.</td></tr>
+                <tr><td colSpan={5} className="px-5 py-8 text-center text-stone-500">No active bot deployments.</td></tr>
               )}
             </tbody>
           </table>
@@ -152,9 +152,9 @@ export default function Invest() {
             <button
               key={i.id}
               type="button"
-              onClick={() => navigate(`/app/invest/${i.id}`)}
+              onClick={() => navigate(`/app/bot-trading/${i.id}`)}
               className="w-full rounded-md border border-white/5 bg-white/[0.02] p-3 text-left transition hover:bg-white/5"
-              aria-label={`Open investment details for ${i.plan_name}`}
+              aria-label={`Open bot trading details for ${i.plan_name}`}
             >
               <div className="flex items-center justify-between gap-3">
                 <span className="font-medium text-white">{i.plan_name}</span>
@@ -179,7 +179,7 @@ export default function Invest() {
             </button>
           ))}
           {!investments.length && (
-            <div className="px-3 py-8 text-center text-stone-500">No active plans.</div>
+            <div className="px-3 py-8 text-center text-stone-500">No active bot deployments.</div>
           )}
         </div>
       </div>

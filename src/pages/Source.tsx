@@ -3,7 +3,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 
 const CONTENTS = [
-  { path: 'src/pages/', note: 'Landing, Login, Dashboard, Trade, Markets, Wallet, Invest, Social, Referrals, History, Profile, Source' },
+  { path: 'src/pages/', note: 'Landing, Login, Dashboard, Trade, Markets, Wallet, Bot Trading, Social, Referrals, History, Profile, Source' },
   { path: 'src/components/', note: 'Logo, Navbar, Footer, AppShell, Particles, LiveTicker, IndexBoard, PriceChart' },
   { path: 'src/lib/', note: 'D1 Worker auth, API helpers, brand, formatters' },
   { path: 'api/', note: 'Serverless routes + US/global universe seed data' },

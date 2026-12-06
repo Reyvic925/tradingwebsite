@@ -49,8 +49,8 @@ export async function runRoiTick(env, now = new Date()) {
           WHERE user_id=? AND EXISTS (SELECT 1 FROM investment_roi_ticks WHERE operation_id=? AND status='completed')`)
           .bind(value, investment.user_id, operation),
         db.prepare(`INSERT INTO notifications (user_id,title,body,read)
-          SELECT ?,'Investment matured',?,0 FROM investment_roi_ticks WHERE operation_id=? AND status='completed'`)
-          .bind(investment.user_id, 'Your investment has matured. Its final value is available in your locked balance.', operation),
+          SELECT ?,'Bot trading cycle matured',?,0 FROM investment_roi_ticks WHERE operation_id=? AND status='completed'`)
+          .bind(investment.user_id, 'Your bot trading cycle has matured. Its final value is available in your locked balance.', operation),
       ]);
       if (results[0].meta?.changes) { summary.updated++; if (status === 'completed') summary.completed++; }
     } catch (error) {

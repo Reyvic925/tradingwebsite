@@ -3,7 +3,7 @@ import Footer from '../components/Footer';
 import { ChevronDown, Mail, MapPin } from 'lucide-react';
 
 const questions = [
-  ['What is The Prime Markets?', 'The Prime Markets is a multi-asset trading platform offering market access, account tools, investment products, and social copy trading.'],
+  ['What is The Prime Markets?', 'The Prime Markets is a multi-asset trading platform offering market access, account tools, automated bot trading, and social copy trading.'],
   ['Which markets can I access?', 'Available instruments may include equities, FX, indices, commodities, and digital assets. Availability depends on the account, market conditions, and applicable restrictions.'],
   ['Is copy trading guaranteed to make a profit?', 'No. Copy trading carries risk and past performance does not guarantee future results. Review each trader, allocation, multiplier, and risk setting carefully.'],
   ['How long do deposits take?', 'Deposit timing depends on the payment method and any compliance review. A deposit is available for trading only after it has been credited to your account.'],

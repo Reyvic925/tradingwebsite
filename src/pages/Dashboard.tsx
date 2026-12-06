@@ -97,7 +97,7 @@ export default function Dashboard() {
         {[
           { label: 'Desk equity', value: formatMoney(Number(paperAccount?.equity ?? paperAccount?.initial_cash ?? 0)) },
           { label: 'Available to trade', value: formatMoney(Number(paperAccount?.available_cash ?? 0)) },
-          { label: 'Investment P&L', value: formatMoney(investmentSummary.totalPnl), tone: investmentSummary.totalPnl >= 0 ? 'text-emerald-400' : 'text-rose-400' },
+          { label: 'Bot trading P&L', value: formatMoney(investmentSummary.totalPnl), tone: investmentSummary.totalPnl >= 0 ? 'text-emerald-400' : 'text-rose-400' },
           { label: 'Trading P&L', value: formatMoney(pnl), tone: pnl >= 0 ? 'text-emerald-400' : 'text-rose-400' },
         ].map((c) => (
           <div key={c.label} className="rounded-md border border-white/5 bg-white/[0.02] p-5">
@@ -154,14 +154,14 @@ export default function Dashboard() {
         </div>
 
         <div className="rounded-md border border-white/5">
-          <div className="border-b border-white/5 px-5 py-3 text-sm uppercase tracking-[0.16em] text-stone-400">Investments & tape</div>
+          <div className="border-b border-white/5 px-5 py-3 text-sm uppercase tracking-[0.16em] text-stone-400">Bot trading & tape</div>
           {(investmentSummary.active > 0 || investmentSummary.completed > 0) && (
             <div className="border-b border-white/5 px-5 py-3 text-xs">
               <div className="mb-2 rounded bg-amber-500/10 p-2 text-amber-200">
-                <strong>{investmentSummary.active}</strong> active {investmentSummary.active === 1 ? 'plan' : 'plans'} • <strong>{investmentSummary.completed}</strong> completed
+                <strong>{investmentSummary.active}</strong> active {investmentSummary.active === 1 ? 'bot' : 'bots'} • <strong>{investmentSummary.completed}</strong> completed
               </div>
-              <Link to="/app/invest" className="text-amber-300 hover:underline text-xs">
-                View allocations →
+              <Link to="/app/bot-trading" className="text-amber-300 hover:underline text-xs">
+                View bot deployments →
               </Link>
             </div>
           )}

@@ -16,7 +16,7 @@ export default function Footer() {
           <div className="text-[11px] uppercase tracking-[0.22em] text-amber-300/80">Platform</div>
           <div className="mt-4 flex flex-col gap-2 text-sm text-stone-400">
             <a href="#features">Features</a>
-            <a href="#plans">Investment plans</a>
+            <a href="#plans">Bot trading plans</a>
             <Link to="/app/trade">Trading desk</Link>
             <Link to="/app/social">Social trading</Link>
           </div>

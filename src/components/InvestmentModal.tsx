@@ -47,7 +47,7 @@ export default function InvestmentModal({ investment, plan, onClose, onRefresh }
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
         <div className="w-full max-w-xl rounded-2xl border border-white/10 bg-stone-950 p-6">
-          <div className="text-sm text-stone-400">Plan data unavailable</div>
+          <div className="text-sm text-stone-400">Bot plan data unavailable</div>
           <button
             onClick={onClose}
             className="mt-4 rounded-md bg-stone-700 px-4 py-2 text-sm font-semibold uppercase tracking-widest text-white"
@@ -79,7 +79,7 @@ export default function InvestmentModal({ investment, plan, onClose, onRefresh }
                 <TrendingUp size={18} />
               </div>
               <div>
-                <div className="text-[9px] uppercase tracking-[0.28em] text-stone-500">Investment</div>
+                <div className="text-[9px] uppercase tracking-[0.28em] text-stone-500">Bot deployment</div>
                 <h2 className="mt-1 font-display text-2xl text-white">{investment.plan_name}</h2>
               </div>
             </div>
@@ -92,7 +92,7 @@ export default function InvestmentModal({ investment, plan, onClose, onRefresh }
               <button
                 onClick={onClose}
                 className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-lg text-stone-300 transition hover:border-white/20 hover:text-white"
-                aria-label="Close investment details"
+                aria-label="Close bot deployment details"
               >
                 ✕
               </button>

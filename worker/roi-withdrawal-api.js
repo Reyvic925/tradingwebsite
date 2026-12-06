@@ -86,14 +86,14 @@ async function createWithdrawal(request, env, user) {
     SELECT id, status FROM investments WHERE id = ? AND user_id = ?
   `).bind(investmentId, user.id).first();
   if (!investment) return json({ error: 'Investment not found.' }, 404);
-  if (investment.status !== 'completed') return json({ error: 'ROI can only be withdrawn after the investment matures.' }, 409);
+  if (investment.status !== 'completed') return json({ error: 'Bot profits can only be withdrawn after the trading cycle matures.' }, 409);
 
   const pending = await env.DB.prepare(`
     SELECT id FROM withdrawals
     WHERE user_id = ? AND investment_id = ? AND type = 'roi' AND status = 'pending'
     LIMIT 1
   `).bind(user.id, investmentId).first();
-  if (pending) return json({ error: 'A withdrawal request is already pending for this investment.' }, 409);
+  if (pending) return json({ error: 'A profit withdrawal request is already pending for this bot deployment.' }, 409);
 
   const results = await env.DB.batch([
     env.DB.prepare(`
@@ -119,15 +119,15 @@ async function createWithdrawal(request, env, user) {
     `).bind(investmentId, user.id, operationId),
     env.DB.prepare(`
       INSERT INTO notifications (user_id, title, body, read)
-      SELECT user_id, 'ROI withdrawal initiated', ?, 0
+      SELECT user_id, 'Bot profit withdrawal initiated', ?, 0
       FROM withdrawals WHERE operation_id = ?
-    `).bind(`We received your investment earnings withdrawal request for ${Number(amount).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`, operationId),
+    `)    .bind(`We received your bot-profit withdrawal request for ${Number(amount).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`, operationId),
   ]);
   const withdrawal = results[2]?.results?.[0];
   if (!withdrawal) return json({ error: 'Insufficient locked balance.' }, 400);
   await sendUserEmail(env, user.id, {
-    subject: 'Investment earnings withdrawal requested',
-    text: `We received your investment earnings withdrawal request for ${Number(amount).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`,
+    subject: 'Bot profit withdrawal requested',
+    text: `We received your bot-profit withdrawal request for ${Number(amount).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`,
   }, 'worker/roi-withdrawal-api');
   return json(withdrawal, 201);
 }
@@ -220,10 +220,10 @@ async function reviewRoiWithdrawal(request, env, admin) {
     SELECT user_id, ?, ?, 0 FROM withdrawals
     WHERE id = ? AND type = 'roi' AND status = ? AND processed_by = ? AND processed_at = ?
   `).bind(
-    action === 'approve' ? 'ROI withdrawal approved' : 'ROI withdrawal rejected',
+    action === 'approve' ? 'Bot profit withdrawal approved' : 'Bot profit withdrawal rejected',
     action === 'approve'
-      ? 'Your investment earnings withdrawal has been approved and credited to your available balance. Sign in to review your updated balance and withdrawal history.'
-      : `Your investment earnings withdrawal was not approved. The amount has been returned to your locked balance.${notes ? `\n\nReview notes\n${notes}` : ''}\n\nYou can review the request in your account or contact support for assistance.`,
+      ? 'Your bot-profit withdrawal has been approved and credited to your available balance. Sign in to review your updated balance and withdrawal history.'
+      : `Your bot-profit withdrawal was not approved. The amount has been returned to your locked balance.${notes ? `\n\nReview notes\n${notes}` : ''}\n\nYou can review the request in your account or contact support for assistance.`,
     id,
     status,
     admin.id,
@@ -241,10 +241,10 @@ async function reviewRoiWithdrawal(request, env, admin) {
   if (!withdrawal) return json({ error: 'ROI withdrawal not found or already reviewed.' }, 409);
   if (withdrawal.user_id) {
     await sendUserEmail(env, withdrawal.user_id, {
-      subject: action === 'approve' ? 'Investment earnings withdrawal approved' : 'Investment earnings withdrawal not approved',
+      subject: action === 'approve' ? 'Bot profit withdrawal approved' : 'Bot profit withdrawal not approved',
       text: action === 'approve'
-        ? `Your investment earnings withdrawal of ${Number(withdrawal.amount).toFixed(2)} USD has been approved and credited to your available balance.\n\nSign in to review your updated balance and withdrawal history.`
-        : `Your investment earnings withdrawal of ${Number(withdrawal.amount).toFixed(2)} USD was not approved. The amount has been returned to your locked balance.${notes ? `\n\nReview notes\n${notes}` : ''}\n\nYou can review the request in your account or contact support for assistance.`,
+        ? `Your bot-profit withdrawal of ${Number(withdrawal.amount).toFixed(2)} USD has been approved and credited to your available balance.\n\nSign in to review your updated balance and withdrawal history.`
+        : `Your bot-profit withdrawal of ${Number(withdrawal.amount).toFixed(2)} USD was not approved. The amount has been returned to your locked balance.${notes ? `\n\nReview notes\n${notes}` : ''}\n\nYou can review the request in your account or contact support for assistance.`,
     }, 'worker/roi-withdrawal-api');
   }
   return json(withdrawal);

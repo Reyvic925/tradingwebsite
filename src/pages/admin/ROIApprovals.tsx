@@ -88,7 +88,7 @@ export default function ROIApprovals() {
   }
 
   return (
-    <AdminShell title="ROI approvals">
+    <AdminShell title="Bot profit approvals">
       <div className="mb-4 flex flex-wrap gap-2">
         {(['all', 'pending', 'approved', 'rejected'] as const).map((s) => (
           <button
@@ -112,7 +112,7 @@ export default function ROIApprovals() {
               <tr>
                 <th className="px-4 py-3">ID</th>
                 <th className="px-4 py-3">User</th>
-                <th className="px-4 py-3">Investment</th>
+                <th className="px-4 py-3">Bot deployment</th>
                 <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Created</th>
@@ -129,7 +129,7 @@ export default function ROIApprovals() {
                     {item.user_name && <div className="text-[10px] text-stone-400">{item.user_name}</div>}
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-stone-200">{item.investment?.plan_name || 'Investment'}</div>
+                    <div className="font-medium text-stone-200">{item.investment?.plan_name || 'Bot deployment'}</div>
                     <div className="text-[10px] text-stone-400">#{item.investment_id || item.investment?.id || '—'}</div>
                   </td>
                   <td className="px-4 py-3">
@@ -160,7 +160,7 @@ export default function ROIApprovals() {
               ))}
               {!items.length && !loading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-stone-500">No ROI approvals found.</td>
+                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-stone-500">No bot profit approvals found.</td>
                 </tr>
               )}
             </tbody>
@@ -171,8 +171,8 @@ export default function ROIApprovals() {
       {reviewId !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
           <div className="w-full max-w-md rounded-md border border-white/10 bg-[#0a0f17] p-5">
-            <h3 className="text-lg font-semibold text-white">Review ROI request</h3>
-            <p className="mt-2 text-sm text-stone-400">Approve or reject this locked-balance withdrawal.</p>
+            <h3 className="text-lg font-semibold text-white">Review bot profit request</h3>
+            <p className="mt-2 text-sm text-stone-400">Approve or reject this matured bot-profit withdrawal.</p>
             <textarea
               value={reviewNote}
               onChange={(e) => setReviewNote(e.target.value)}

@@ -106,8 +106,8 @@ export default async function handler(req, res) {
 
         await createNotification(supabase, {
           user_id: user.id,
-          title: 'Investment earnings withdrawal requested',
-          body: `We received your investment earnings withdrawal request for ${Number(amt).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`,
+          title: 'Bot profit withdrawal requested',
+          body: `We received your bot-profit withdrawal request for ${Number(amt).toFixed(2)} USD. The request is awaiting review.\n\nYou can check the request status in your account.`,
           read: false,
         });
 

@@ -55,21 +55,21 @@ const fallbackPartners: Partner[] = [
 ];
 
 const fallbackPlans: Plan[] = [
-  { id: 1, name: 'Starter', tagline: 'First desk allocation', min_amount: 200, max_amount: 999, daily_rate: 2.5, duration_days: 6, total_return: 275, featured: false },
-  { id: 2, name: 'Premium', tagline: 'The house favorite', min_amount: 1000, max_amount: 4900, daily_rate: 3.5, duration_days: 9, total_return: 357, featured: true },
-  { id: 3, name: 'Gold', tagline: 'For serious books', min_amount: 5000, max_amount: 24900, daily_rate: 4.5, duration_days: 14, total_return: 480, featured: false },
-  { id: 4, name: 'Diamond', tagline: 'Private client mandate', min_amount: 25000, max_amount: null, daily_rate: 6, duration_days: 21, total_return: 640, featured: false },
+  { id: 1, name: 'Pulse Scalper', tagline: 'Fast entries across high-liquidity markets', min_amount: 200, max_amount: 999, daily_rate: 2.5, duration_days: 6, total_return: 275, featured: false },
+  { id: 2, name: 'Momentum Grid', tagline: 'Adaptive grid trading for active cycles', min_amount: 1000, max_amount: 4900, daily_rate: 3.5, duration_days: 9, total_return: 357, featured: true },
+  { id: 3, name: 'Trend Engine', tagline: 'Multi-market trend and swing automation', min_amount: 5000, max_amount: 24900, daily_rate: 4.5, duration_days: 14, total_return: 480, featured: false },
+  { id: 4, name: 'Quant Alpha', tagline: 'Private multi-asset quantitative mandate', min_amount: 25000, max_amount: null, daily_rate: 6, duration_days: 21, total_return: 640, featured: false },
 ];
 
 const fallbackTestimonials: Testimonial[] = [
   { id: 1, name: 'Marcus Hale', country: 'United States', amount: 184200, quote: 'The desk feels like a bulge-bracket prime.', video_url: '/videos/testimonial-1.mp4', avatar_url: '/images/avatar-1.jpg', role: 'Family office principal' },
   { id: 2, name: 'Elena Voss', country: 'Germany', amount: 96250, quote: 'Stop-loss filled within a tick of my level.', video_url: '/videos/testimonial-2.mp4', avatar_url: '/images/avatar-2.jpg', role: 'Systematic trader' },
-  { id: 3, name: 'Kenji Nakamura', country: 'Japan', amount: 241800, quote: 'Gold plan compounded exactly as advertised.', video_url: '/videos/testimonial-3.mp4', avatar_url: '/images/avatar-3.jpg', role: 'Private investor' },
+  { id: 3, name: 'Kenji Nakamura', country: 'Japan', amount: 241800, quote: 'The Trend Engine completed its cycle exactly as displayed.', video_url: '/videos/testimonial-3.mp4', avatar_url: '/images/avatar-3.jpg', role: 'Private investor' },
   { id: 4, name: 'Sofia Alvarez', country: 'Spain', amount: 67340, quote: 'Copying two lead traders while I run FX.', video_url: '/videos/testimonial-4.mp4', avatar_url: '/images/avatar-4.jpg', role: 'FX specialist' },
   { id: 5, name: 'Amir Farouk', country: 'United Arab Emirates', amount: 312900, quote: 'A human on the phone at 2am Dubai time.', video_url: '/videos/testimonial-5.mp4', avatar_url: '/images/avatar-5.jpg', role: 'Commodity allocator' },
   { id: 6, name: 'Amara Okafor', country: 'United Kingdom', amount: 128600, quote: 'Funded with a card, long NVDA before London open.', video_url: '/videos/testimonial-6.mp4', avatar_url: '/images/avatar-6.jpg', role: 'Growth investor' },
   { id: 7, name: 'Lars Holm', country: 'Sweden', amount: 89400, quote: 'Spreads on majors are honest.', video_url: '/videos/testimonial-7.mp4', avatar_url: '/images/avatar-7.jpg', role: 'Macro trader' },
-  { id: 8, name: 'Priya Mehta', country: 'Singapore', amount: 156750, quote: 'The Premium plan did the rest.', video_url: '/videos/testimonial-8.mp4', avatar_url: '/images/avatar-8.jpg', role: 'Quant researcher' },
+  { id: 8, name: 'Priya Mehta', country: 'Singapore', amount: 156750, quote: 'Momentum Grid ran the cycle while I watched from the desk.', video_url: '/videos/testimonial-8.mp4', avatar_url: '/images/avatar-8.jpg', role: 'Quant researcher' },
 ];
 
 const ICONS: Record<string, React.ComponentType<{ size?: number; className?: string }>> = {
@@ -134,7 +134,7 @@ const fallbackFeatures: Feature[] = [
   { id: 8, title: 'Mobile-friendly', description: 'A full terminal experience on any screen, no download required.', icon: 'mobile' },
   { id: 9, title: 'Bank-grade SSL', description: 'TLS 1.3 encryption and hardware-backed session keys.', icon: 'ssl' },
   { id: 10, title: 'Transparent Fees', description: 'Published spreads and commissions. No overnight surprises.', icon: 'fees' },
-  { id: 11, title: 'Auto-reinvestment', description: 'Compound matured plan payouts back into the next cycle.', icon: 'reinvest' },
+  { id: 11, title: 'Auto-reinvestment', description: 'Deploy matured bot profits into your next trading cycle.', icon: 'reinvest' },
   { id: 12, title: 'Social Trading', description: 'Allocate capital to verified lead traders and copy their book.', icon: 'social' },
 ];
 
@@ -263,7 +263,7 @@ export default function Landing() {
               <span className="gold-text italic">Earn Like a Legend</span>
             </h1>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-stone-300/90 sm:text-lg">
-              A private multi-asset broker for serious capital. Institutional liquidity, cinematic execution, and plans engineered for compounding.
+              A private multi-asset broker for serious capital. Institutional liquidity, cinematic execution, and automated trading bots engineered for disciplined market cycles.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
@@ -276,7 +276,7 @@ export default function Landing() {
                 href="#plans"
                 className="inline-flex items-center gap-2 rounded-sm border border-white/20 px-6 py-3 text-sm uppercase tracking-[0.16em] text-stone-100 hover:border-amber-300/50"
               >
-                View plans
+                View bot plans
               </a>
             </div>
 
@@ -395,10 +395,10 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.28em] text-amber-300/80">Managed plans</div>
+              <div className="text-[11px] uppercase tracking-[0.28em] text-amber-300/80">Automated bot desk</div>
               <h2 className="mt-3 font-display text-4xl sm:text-5xl">Capital, compounded on a schedule.</h2>
             </div>
-            <p className="max-w-md text-sm text-stone-400">Cycle-based return. Defined duration. Transparent total return. Withdraw principal plus yield when the cycle closes.</p>
+            <p className="max-w-md text-sm text-stone-400">Choose a bot strategy, allocate your capital, and follow every cycle from activation to maturity.</p>
           </div>
 
           {loading && <div className="mt-10 h-64 animate-pulse rounded-md bg-white/5" />}
