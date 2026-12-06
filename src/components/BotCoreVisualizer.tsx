@@ -12,7 +12,7 @@ export default function BotCoreVisualizer({ live, planName, progress, roi }: Bot
 
   return (
     <section
-      aria-label={`Bot simulation status for ${planName}`}
+      aria-label={`Bot cycle status for ${planName}`}
       className="bot-hud-grid relative isolate mb-5 overflow-hidden rounded-xl border border-cyan-300/20 bg-[#06111a] p-4 sm:p-5"
     >
       <div className="bot-hud-sweep pointer-events-none absolute inset-0" aria-hidden="true" />
@@ -38,7 +38,7 @@ export default function BotCoreVisualizer({ live, planName, progress, roi }: Bot
               {live ? 'Cycle engine online' : 'Cycle complete'}
             </h2>
             <p className="mt-1 text-[11px] text-slate-400">
-              Estimated bot simulation · performance may vary
+              {live ? 'Cycle telemetry active · outcomes may vary' : 'Cycle telemetry archived · outcomes may vary'}
             </p>
           </div>
         </div>
