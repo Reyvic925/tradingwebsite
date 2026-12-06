@@ -24,6 +24,9 @@ export default async function handler(req, res) {
       if (!name || !tier_level || !percent_return || !duration_days || !min_investment || !max_investment) {
         return res.status(400).json({ error: 'Missing required fields' });
       }
+      if (Number(min_investment) < 1000) {
+        return res.status(400).json({ error: 'Minimum investment must be at least $1,000' });
+      }
 
       const { data, error } = await supabase.from('investment_tiers').insert({
         name,
@@ -46,6 +49,9 @@ export default async function handler(req, res) {
     if (req.method === 'PUT') {
       const { id, ...updates } = req.body || {};
       if (!id) return res.status(400).json({ error: 'Missing tier id' });
+      if (updates.min_investment != null && Number(updates.min_investment) < 1000) {
+        return res.status(400).json({ error: 'Minimum investment must be at least $1,000' });
+      }
 
       const { data, error } = await supabase.from('investment_tiers').update(updates).eq('id', id).select();
       if (error) throw error;

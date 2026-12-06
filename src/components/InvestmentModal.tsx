@@ -117,7 +117,7 @@ export default function InvestmentModal({ investment, plan, onClose, onRefresh }
                       <span className="font-mono text-white">{formatMoney(principal)}</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                      <span className="text-stone-400">Total return</span>
+                      <span className="text-stone-400">Estimated return</span>
                       <span className="font-mono text-amber-300">{Number(plan.total_return).toFixed(0)}%</span>
                     </div>
                     <div className="flex items-center justify-between border-b border-white/5 pb-2">

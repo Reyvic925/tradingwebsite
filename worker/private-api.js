@@ -33,6 +33,16 @@ function normalizeBotPlanName(id, fallback) {
   return BOT_PLAN_NAMES[Number(id)] || fallback || 'Bot trading';
 }
 
+function normalizeBotPlanRange(id, plan) {
+  const ranges = {
+    1: { min_amount: 1000, max_amount: 4999 },
+    2: { min_amount: 5000, max_amount: 24999 },
+    3: { min_amount: 25000, max_amount: 49999 },
+    4: { min_amount: 50000, max_amount: null },
+  };
+  return ranges[Number(id)] ? { ...plan, ...ranges[Number(id)] } : plan;
+}
+
 async function listTransactions(db, userId) {
   const result = await db.prepare(`
     SELECT * FROM transactions
@@ -57,7 +67,7 @@ async function listInvestments(db, userId) {
     return {
       ...investment,
       plan_name: normalizedPlanName,
-      plan: plan ? { ...plan, name: normalizedPlanName } : null,
+      plan: plan ? normalizeBotPlanRange(investment.plan_id, { ...plan, name: normalizedPlanName }) : null,
       tier_details: tiers.get(Number(investment.tier_id)) || null,
     };
   }));
@@ -95,7 +105,7 @@ async function getInvestmentDetail(db, userId, investmentId) {
     investment: {
       ...investment,
       plan_name: normalizedPlanName,
-      plan: plan ? { ...plan, name: normalizedPlanName } : null,
+      plan: plan ? normalizeBotPlanRange(investment.plan_id, { ...plan, name: normalizedPlanName }) : null,
       tier_details: tier ? { ...tier, name: normalizedPlanName } : null,
     },
     transactions,
@@ -124,7 +134,7 @@ async function createInvestment(request, env, userId) {
     : await db.prepare('SELECT * FROM plans WHERE id = ?').bind(planId).first();
   if (!product) return json({ error: isTier ? 'Investment tier not found.' : 'Investment plan not found.' }, 404);
 
-  const minimum = Number(isTier ? product.min_investment : product.min_amount);
+  const minimum = Math.max(1000, Number(isTier ? product.min_investment : product.min_amount));
   const maximum = Number(isTier ? product.max_investment : product.max_amount);
   if (Number.isFinite(minimum) && amount < minimum) return json({ error: `Minimum investment is $${minimum}.` }, 400);
   if (Number.isFinite(maximum) && maximum > 0 && amount > maximum) return json({ error: `Maximum investment is $${maximum}.` }, 400);

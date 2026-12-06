@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       if (!tier) return res.status(404).json({ error: 'Tier not found' });
 
       // Validate amount within tier limits
-      if (amt < Number(tier.min_investment)) return res.status(400).json({ error: `Minimum investment is $${tier.min_investment}` });
+      if (amt < Math.max(1000, Number(tier.min_investment))) return res.status(400).json({ error: `Minimum investment is $${Math.max(1000, Number(tier.min_investment))}` });
       if (amt > Number(tier.max_investment)) return res.status(400).json({ error: `Maximum investment is $${tier.max_investment}` });
 
       // Check available balance

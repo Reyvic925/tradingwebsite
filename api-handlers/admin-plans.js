@@ -37,8 +37,8 @@ export default async function handler(req, res) {
       }
 
       const defaultPlan = getDefaultPlans().find((p) => p.id === planId) || null;
-      if (base.min_amount < 200 && !defaultPlan) {
-        return res.status(400).json({ error: 'Minimum investment must be at least $200' });
+      if (base.min_amount < 1000) {
+        return res.status(400).json({ error: 'Minimum investment must be at least $1,000' });
       }
 
       let result;

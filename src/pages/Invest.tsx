@@ -38,7 +38,10 @@ export default function Invest() {
         apiList<Investment>('/api/investments'),
         apiGet<Wallet>('/api/wallet').catch(() => null),
       ]);
-      setPlans(asList<Plan>(p).map(normalizePlan));
+      setPlans(asList<Plan>(p).map((plan) => normalizePlan({
+        ...plan,
+        min_amount: Math.max(1000, Number(plan.min_amount || 0)),
+      })));
       setInvestments(asList<Investment>(i).map((investment) => ({
         ...investment,
         plan_name: botPlanNames[Number(investment.plan_id)] || investment.plan_name,
@@ -92,7 +95,7 @@ export default function Invest() {
             <div className="font-display text-2xl">{p.name}</div>
             <div className="text-xs text-stone-500">{p.tagline}</div>
             <div className="mt-4 font-display text-4xl text-amber-200">{p.total_return}%</div>
-            <div className="text-[10px] uppercase tracking-widest text-stone-500">{p.duration_days} day cycle · total return</div>
+            <div className="text-[10px] uppercase tracking-widest text-stone-500">{p.duration_days} day cycle · estimated return</div>
             <div className="mt-4 text-sm text-stone-400">
               ${Number(p.min_amount).toLocaleString()}{p.max_amount ? ` – $${Number(p.max_amount).toLocaleString()}` : '+'}
             </div>

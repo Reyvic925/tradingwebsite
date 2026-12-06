@@ -95,10 +95,17 @@ const BOT_PLAN_TAGLINES = {
 function normalizeBotPlan(plan) {
   if (!plan) return plan;
   const id = Number(plan.id);
+  const botRanges = {
+    1: { min_amount: 1000, max_amount: 4999 },
+    2: { min_amount: 5000, max_amount: 24999 },
+    3: { min_amount: 25000, max_amount: 49999 },
+    4: { min_amount: 50000, max_amount: null },
+  };
   return {
     ...plan,
     name: BOT_PLAN_NAMES[id] || plan.name,
     tagline: BOT_PLAN_TAGLINES[id] || plan.tagline,
+    ...((botRanges[id] || {})),
   };
 }
 
@@ -156,11 +163,13 @@ async function investmentTiers(db) {
   const tiers = (result.results || []).map((tier) => ({
     ...tier,
     name: BOT_PLAN_NAMES[Number(tier.id)] || tier.name,
+    min_investment: Math.max(1000, Number(tier.min_investment || 1000)),
+    max_investment: Number(tier.id) === 1 ? 4999 : Number(tier.id) === 2 ? 24999 : Number(tier.id) === 3 ? 49999 : tier.max_investment,
   }));
   return json(tiers.length ? tiers : [
-    { id: 1, name: 'Pulse Scalper', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 200, max_investment: 999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },
-    { id: 2, name: 'Momentum Grid', tier_level: 2, percent_return: 22, duration_days: 45, min_investment: 1000, max_investment: 4999, roi_min: 22, roi_max: 28, volatility_min: 6, volatility_max: 12, simulation_enabled: 1 },
-    { id: 3, name: 'Trend Engine', tier_level: 3, percent_return: 30, duration_days: 60, min_investment: 5000, max_investment: 24999, roi_min: 30, roi_max: 38, volatility_min: 8, volatility_max: 14, simulation_enabled: 1 },
+    { id: 1, name: 'Pulse Scalper', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 1000, max_investment: 4999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },
+    { id: 2, name: 'Momentum Grid', tier_level: 2, percent_return: 22, duration_days: 45, min_investment: 5000, max_investment: 24999, roi_min: 22, roi_max: 28, volatility_min: 6, volatility_max: 12, simulation_enabled: 1 },
+    { id: 3, name: 'Trend Engine', tier_level: 3, percent_return: 30, duration_days: 60, min_investment: 25000, max_investment: 49999, roi_min: 30, roi_max: 38, volatility_min: 8, volatility_max: 14, simulation_enabled: 1 },
   ]);
 }
 

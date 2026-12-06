@@ -13,6 +13,16 @@ function botPlanName(id, fallback) {
   return BOT_PLAN_NAMES[Number(id)] || fallback || 'Bot trading';
 }
 
+function botPlanRange(id, plan) {
+  const ranges = {
+    1: { min_amount: 1000, max_amount: 4999 },
+    2: { min_amount: 5000, max_amount: 24999 },
+    3: { min_amount: 25000, max_amount: 49999 },
+    4: { min_amount: 50000, max_amount: null },
+  };
+  return ranges[Number(id)] ? { ...plan, ...ranges[Number(id)] } : plan;
+}
+
 async function requireUser(req) {
   return authUser(supabase, req);
 }
@@ -88,10 +98,12 @@ export default async function handler(req, res) {
       const { plan_id, amount } = req.body || {};
       const amt = Number(amount);
       if (!plan_id || !(amt > 0)) return res.status(400).json({ error: 'Invalid plan or amount' });
+      if (amt < 1000) return res.status(400).json({ error: 'Minimum investment is $1,000' });
 
       const plan = await findById(supabase, 'plans', plan_id);
       if (!plan) return res.status(400).json({ error: 'Unknown plan' });
       plan.name = botPlanName(plan_id, plan.name);
+      Object.assign(plan, botPlanRange(plan_id, plan));
       if (amt < Number(plan.min_amount)) return res.status(400).json({ error: `Minimum is $${plan.min_amount}` });
       if (plan.max_amount != null && amt > Number(plan.max_amount)) {
         return res.status(400).json({ error: `Maximum is $${plan.max_amount}` });

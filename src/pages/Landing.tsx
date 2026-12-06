@@ -55,10 +55,10 @@ const fallbackPartners: Partner[] = [
 ];
 
 const fallbackPlans: Plan[] = [
-  { id: 1, name: 'Pulse Scalper', tagline: 'Fast entries across high-liquidity markets', min_amount: 200, max_amount: 999, daily_rate: 2.5, duration_days: 6, total_return: 275, featured: false },
-  { id: 2, name: 'Momentum Grid', tagline: 'Adaptive grid trading for active cycles', min_amount: 1000, max_amount: 4900, daily_rate: 3.5, duration_days: 9, total_return: 357, featured: true },
-  { id: 3, name: 'Trend Engine', tagline: 'Multi-market trend and swing automation', min_amount: 5000, max_amount: 24900, daily_rate: 4.5, duration_days: 14, total_return: 480, featured: false },
-  { id: 4, name: 'Quant Alpha', tagline: 'Private multi-asset quantitative mandate', min_amount: 25000, max_amount: null, daily_rate: 6, duration_days: 21, total_return: 640, featured: false },
+  { id: 1, name: 'Pulse Scalper', tagline: 'Fast entries across high-liquidity markets', min_amount: 1000, max_amount: 4999, daily_rate: 2.5, duration_days: 6, total_return: 275, featured: false },
+  { id: 2, name: 'Momentum Grid', tagline: 'Adaptive grid trading for active cycles', min_amount: 5000, max_amount: 24999, daily_rate: 3.5, duration_days: 9, total_return: 357, featured: true },
+  { id: 3, name: 'Trend Engine', tagline: 'Multi-market trend and swing automation', min_amount: 25000, max_amount: 49999, daily_rate: 4.5, duration_days: 14, total_return: 480, featured: false },
+  { id: 4, name: 'Quant Alpha', tagline: 'Private multi-asset quantitative mandate', min_amount: 50000, max_amount: null, daily_rate: 6, duration_days: 21, total_return: 640, featured: false },
 ];
 
 const fallbackTestimonials: Testimonial[] = [
@@ -420,7 +420,7 @@ export default function Landing() {
                 <div className="font-display text-3xl text-stone-50">{p.name}</div>
                 <div className="mt-1 text-sm text-stone-500">{p.tagline}</div>
                 <div className="mt-6 font-display text-5xl text-amber-200">{p.total_return}%</div>
-                <div className="text-[11px] uppercase tracking-[0.2em] text-stone-500">Total return</div>
+                <div className="text-[11px] uppercase tracking-[0.2em] text-stone-500">Estimated return · can vary</div>
                 <ul className="mt-6 space-y-2 text-sm text-stone-300">
                   <li className="flex justify-between border-b border-white/5 py-2">
                     <span className="text-stone-500">Range</span>
@@ -434,7 +434,7 @@ export default function Landing() {
                     <span>{p.duration_days} days</span>
                   </li>
                   <li className="flex justify-between py-2">
-                    <span className="text-stone-500">Total return</span>
+                    <span className="text-stone-500">Estimated return</span>
                     <span className="text-emerald-400">{p.total_return}%</span>
                   </li>
                 </ul>
@@ -444,7 +444,7 @@ export default function Landing() {
                     p.featured ? 'bg-amber-400 text-[#1a1304]' : 'border border-white/15 text-stone-100'
                   }`}
                 >
-                  Subscribe
+                  Deploy bot
                 </Link>
               </div>
             ))}
