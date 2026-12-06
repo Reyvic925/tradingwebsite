@@ -73,6 +73,49 @@ body {
   animation: ticker 50s linear infinite;
 }
 
+.bot-hud-grid {
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px),
+    radial-gradient(ellipse at 15% 50%, rgba(8, 145, 178, 0.13), transparent 55%);
+  background-size: 24px 24px, 24px 24px, auto;
+}
+
+.bot-hud-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 45%;
+  background: linear-gradient(180deg, transparent, rgba(34, 211, 238, 0.055), transparent);
+  animation: bot-hud-sweep 7s linear infinite;
+}
+
+.bot-core-scanline::after {
+  content: "";
+  position: absolute;
+  inset: -25% 0 auto;
+  height: 24%;
+  background: linear-gradient(180deg, transparent, rgba(103, 232, 249, 0.55), transparent);
+  animation: bot-core-scan 2.8s linear infinite;
+}
+
+@keyframes bot-hud-sweep {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(240%); }
+}
+
+@keyframes bot-core-scan {
+  from { transform: translateY(0); }
+  to { transform: translateY(560%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bot-hud-sweep::after,
+  .bot-core-scanline::after {
+    animation: none;
+  }
+}
+
 .grain::after {
   content: "";
   pointer-events: none;
