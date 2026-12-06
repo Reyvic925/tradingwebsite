@@ -157,8 +157,10 @@ async function investmentTiers(db) {
   const tiers = (result.results || []).map((tier) => ({
     ...tier,
     name: BOT_PLAN_NAMES[Number(tier.id)] || tier.name,
-    min_investment: Math.max(1000, Number(tier.min_investment || 1000)),
-    max_investment: Number(tier.id) === 1 ? 4999 : Number(tier.id) === 2 ? 24999 : Number(tier.id) === 3 ? 49999 : tier.max_investment,
+    min_investment: getBotPlanLimits(tier.id)?.min_amount ?? Math.max(1000, Number(tier.min_investment || 1000)),
+    max_investment: getBotPlanLimits(tier.id)
+      ? getBotPlanLimits(tier.id).max_amount
+      : tier.max_investment,
   }));
   return json(tiers.length ? tiers : [
     { id: 1, name: 'Pulse Scalper', tier_level: 1, percent_return: 15, duration_days: 30, min_investment: 1000, max_investment: 4999, roi_min: 15, roi_max: 22, volatility_min: 5, volatility_max: 10, simulation_enabled: 1 },

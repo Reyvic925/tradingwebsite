@@ -20,10 +20,11 @@ SET min_investment = CASE id
   WHEN 3 THEN 25000
   WHEN 4 THEN 50000
 END,
+-- The tier column is NOT NULL; the API exposes tier 4 as uncapped.
 max_investment = CASE id
   WHEN 1 THEN 4999
   WHEN 2 THEN 24999
   WHEN 3 THEN 49999
-  WHEN 4 THEN NULL
+  WHEN 4 THEN 50000
 END
 WHERE id IN (1, 2, 3, 4);
