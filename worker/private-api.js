@@ -129,11 +129,16 @@ async function createInvestment(request, env, userId) {
   }
 
   const isTier = tierId != null;
-  const product = isTier
+  const storedProduct = isTier
     ? await db.prepare('SELECT * FROM investment_tiers WHERE id = ? AND simulation_enabled = 1').bind(tierId).first()
     : await db.prepare('SELECT * FROM plans WHERE id = ?').bind(planId).first();
-  if (!product) return json({ error: isTier ? 'Investment tier not found.' : 'Investment plan not found.' }, 404);
+  if (!storedProduct) return json({ error: isTier ? 'Investment tier not found.' : 'Investment plan not found.' }, 404);
 
+  const productId = isTier ? tierId : planId;
+  const product = normalizeBotPlanRange(productId, {
+    ...storedProduct,
+    name: normalizeBotPlanName(productId, storedProduct.name),
+  });
   const minimum = Math.max(1000, Number(isTier ? product.min_investment : product.min_amount));
   const maximum = Number(isTier ? product.max_investment : product.max_amount);
   if (Number.isFinite(minimum) && amount < minimum) return json({ error: `Minimum investment is $${minimum}.` }, 400);

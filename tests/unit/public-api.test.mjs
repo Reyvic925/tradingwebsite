@@ -33,6 +33,14 @@ class FakeStatement {
       }
       return { results: [{ id: 1, symbol: this.label === 'staging' ? 'STAGE' : 'PROD', name: `${this.label} market`, asset_class: 'stock', price: 1, change_24h: 0, volume: 1, high_24h: 1, low_24h: 1 }] };
     }
+    if (this.sql.includes('FROM plans')) {
+      return { results: [
+        { id: 1, name: 'Starter', tagline: 'Old starter', min_amount: 200, max_amount: 999 },
+        { id: 2, name: 'Premium', tagline: 'Old premium', min_amount: 1000, max_amount: 4900 },
+        { id: 3, name: 'Gold', tagline: 'Old gold', min_amount: 5000, max_amount: 24900 },
+        { id: 4, name: 'Diamond', tagline: 'Old diamond', min_amount: 25000, max_amount: null },
+      ] };
+    }
     return { results: [{ id: 1, source: this.label }] };
   }
 
@@ -60,7 +68,20 @@ assert.throws(() => selectPublicDatabase({ PUBLIC_API_DATABASE: 'staging', DB: p
 
 const productionLanding = await handlePublicRequest(request('/api/landing'), { DB: productionDb, STAGING_DB: stagingDb });
 assert.equal(productionLanding.status, 200);
-assert.deepEqual(Object.keys(await productionLanding.json()), ['features', 'partners', 'stats', 'plans', 'testimonials']);
+const landingData = await productionLanding.json();
+assert.deepEqual(Object.keys(landingData), ['features', 'partners', 'stats', 'plans', 'testimonials']);
+assert.equal(landingData.plans[0].name, 'Pulse Scalper');
+assert.equal(landingData.plans[0].min_amount, 1000);
+assert.equal(landingData.plans[0].max_amount, 4999);
+
+const plansResponse = await handlePublicRequest(request('/api/plans'), { DB: productionDb });
+const normalizedPlans = await plansResponse.json();
+assert.deepEqual(normalizedPlans.map(({ name, min_amount, max_amount }) => ({ name, min_amount, max_amount })), [
+  { name: 'Pulse Scalper', min_amount: 1000, max_amount: 4999 },
+  { name: 'Momentum Grid', min_amount: 5000, max_amount: 24999 },
+  { name: 'Trend Engine', min_amount: 25000, max_amount: 49999 },
+  { name: 'Quant Alpha', min_amount: 50000, max_amount: null },
+], 'stale database plan ranges are normalized for bot trading');
 
 const stagingLanding = await handlePublicRequest(request('/api/landing'), { PUBLIC_API_DATABASE: 'staging', DB: productionDb, STAGING_DB: stagingDb });
 assert.equal((await stagingLanding.json()).features[0].source, 'staging');

@@ -25,10 +25,21 @@ export default function Invest() {
     4: 'Quant Alpha',
   };
 
-  const normalizePlan = (plan: Plan): Plan => ({
-    ...plan,
-    name: botPlanNames[plan.id] || plan.name,
-  });
+  const botPlanDetails: Record<number, { tagline: string; min_amount: number; max_amount: number | null }> = {
+    1: { tagline: 'Fast entries across high-liquidity markets', min_amount: 1000, max_amount: 4999 },
+    2: { tagline: 'Adaptive grid trading for active cycles', min_amount: 5000, max_amount: 24999 },
+    3: { tagline: 'Multi-market trend and swing automation', min_amount: 25000, max_amount: 49999 },
+    4: { tagline: 'Private multi-asset quantitative mandate', min_amount: 50000, max_amount: null },
+  };
+
+  const normalizePlan = (plan: Plan): Plan => {
+    const details = botPlanDetails[plan.id];
+    return {
+      ...plan,
+      name: botPlanNames[plan.id] || plan.name,
+      ...(details || {}),
+    };
+  };
 
   const load = async (showLoading = true) => {
     try {
@@ -38,10 +49,7 @@ export default function Invest() {
         apiList<Investment>('/api/investments'),
         apiGet<Wallet>('/api/wallet').catch(() => null),
       ]);
-      setPlans(asList<Plan>(p).map((plan) => normalizePlan({
-        ...plan,
-        min_amount: Math.max(1000, Number(plan.min_amount || 0)),
-      })));
+      setPlans(asList<Plan>(p).map(normalizePlan));
       setInvestments(asList<Investment>(i).map((investment) => ({
         ...investment,
         plan_name: botPlanNames[Number(investment.plan_id)] || investment.plan_name,
