@@ -1,7 +1,7 @@
 import { loadCopyQuotes } from './copy-quotes.js';
 import { getAuthenticatedUser } from './auth.js';
 import { getD1Admin } from './admin-auth.js';
-import { validateCopyRisk, valueCopy } from '../shared/copy-risk.js';
+import { MIN_COPY_ALLOCATION, validateCopyRisk, valueCopy } from '../shared/copy-risk.js';
 import { normalizeSyntheticConfig, seededRandom, simulateTick } from '../api-handlers/synthetic-simulation.js';
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
@@ -174,7 +174,7 @@ export async function handleCopyRequest(request, env) {
       const body = await request.json();
       const amount = Number(body.allocated_amount);
       const traderId = Number(body.trader_id);
-      if (!Number.isSafeInteger(traderId) || traderId < 1 || !Number.isFinite(amount) || amount < 100 || amount > 1e9 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-5) return json({ error: 'Enter a valid allocation of at least $100, in cents.' }, 400);
+      if (!Number.isSafeInteger(traderId) || traderId < 1 || !Number.isFinite(amount) || amount < MIN_COPY_ALLOCATION || amount > 1e9 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-5) return json({ error: `Enter a valid allocation of at least $${MIN_COPY_ALLOCATION}, in cents.` }, 400);
       const risk = validateCopyRisk(body);
       const trader = await statement(db, 'SELECT * FROM traders WHERE id=? AND is_active=1', traderId).first();
       if (!trader) return json({ error: 'Trader is not accepting new copies.' }, 409);

@@ -1,5 +1,7 @@
 const money = value => Math.round((value + Number.EPSILON) * 100) / 100;
 
+export const MIN_COPY_ALLOCATION = 150;
+
 export function validateCopyRisk(input) {
   const stop = Number(input.stop_loss_percent);
   const target = Number(input.take_profit_percent);

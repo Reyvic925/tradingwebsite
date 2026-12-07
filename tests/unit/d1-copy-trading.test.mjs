@@ -44,7 +44,14 @@ const adminCall = (method, body, path = '/api/admin/copy-follows') => handleCopy
 const settings = { trader_id: 4, allocated_amount: 1000, stop_loss_percent: 20, take_profit_percent: 200, leverage_multiplier: 1 };
 assert.equal((await call('POST', { ...settings, stop_loss_percent: -5 })).status, 400);
 assert.equal((await call('POST', { ...settings, allocated_amount: 20000 })).status, 400);
-assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 10000);
+const belowMinimumCopy = await call('POST', { ...settings, allocated_amount: 149.99 });
+assert.equal(belowMinimumCopy.status, 400, 'allocations below the minimum are rejected');
+assert.match((await belowMinimumCopy.json()).error, /at least \$150/);
+const minimumCopy = await call('POST', { ...settings, trader_id: 5, allocated_amount: 150 });
+assert.equal(minimumCopy.status, 201, 'the $150 minimum allocation is accepted');
+const { id: minimumCopyId } = await minimumCopy.json();
+assert.equal((await call('DELETE', null, `?id=${minimumCopyId}`)).status, 200);
+assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 10000, 'stopping the minimum copy releases the reservation');
 const created = await call('POST', settings);
 assert.equal(created.status, 201, await created.clone().text());
 const { id } = await created.json();

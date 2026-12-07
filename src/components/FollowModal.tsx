@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { formatMoney, formatPct } from '../lib/format';
+import { MIN_COPY_ALLOCATION } from '../../shared/copy-risk.js';
 import type { Trader } from '../types';
 import CopyAllocationPreview from './CopyAllocationPreview';
 
@@ -21,7 +22,7 @@ export default function FollowModal({ trader, isOpen, availableBalance, onClose,
 
   const handleFollow = async () => {
     setError('');
-    if (!Number.isFinite(allocation) || allocation < 100 || allocation > availableBalance) { setError('Enter an allocation between $100 and your available balance.'); return; }
+    if (!Number.isFinite(allocation) || allocation < MIN_COPY_ALLOCATION || allocation > availableBalance) { setError(`Enter an allocation between ${formatMoney(MIN_COPY_ALLOCATION)} and your available balance.`); return; }
     if (!Number.isFinite(stopLoss) || stopLoss < 5 || stopLoss > 100 || !Number.isFinite(takeProfit) || takeProfit < 10 || takeProfit > 1000) { setError('Drawdown must be 5-100% and profit target 10-1000%.'); return; }
     try {
       setLoading(true);
@@ -86,7 +87,7 @@ export default function FollowModal({ trader, isOpen, availableBalance, onClose,
           </div>
         </div>
 
-        {availableBalance < 100 && <p role="status" className="mb-4 text-sm text-amber-200">A minimum of $100 in your USD wallet is required. <Link to="/app/wallet" onClick={onClose} className="underline">Deposit funds</Link></p>}
+        {availableBalance < MIN_COPY_ALLOCATION && <p role="status" className="mb-4 text-sm text-amber-200">A minimum of {formatMoney(MIN_COPY_ALLOCATION)} in your USD wallet is required. <Link to="/app/wallet" onClick={onClose} className="underline">Deposit funds</Link></p>}
         <div className="space-y-4">
           <div className="rounded-lg border border-emerald-400/15 bg-emerald-400/5 px-3 py-2 text-xs text-emerald-100">
             Copying stays active until you stop it or a risk limit closes it. There is no fixed term or maturity date.
@@ -98,17 +99,17 @@ export default function FollowModal({ trader, isOpen, availableBalance, onClose,
             </label>
             <input
               type="range"
-              min={availableBalance < 100 ? 0 : 100}
-              disabled={availableBalance < 100}
-              max={Math.max(100, availableBalance)}
+              min={availableBalance < MIN_COPY_ALLOCATION ? 0 : MIN_COPY_ALLOCATION}
+              disabled={availableBalance < MIN_COPY_ALLOCATION}
+              max={Math.max(MIN_COPY_ALLOCATION, availableBalance)}
               step="0.01"
               value={allocation}
               onChange={(e) => setAllocation(Number(e.target.value))}
               className="w-full"
             />
-            <input aria-label="Allocation amount" type="number" disabled={availableBalance < 100} min="100" max={availableBalance} step="0.01" value={allocation} onChange={event => setAllocation(Number(event.target.value))} className="mt-2 w-full rounded border border-white/10 bg-black/30 p-2 text-sm" />
+            <input aria-label="Allocation amount" type="number" disabled={availableBalance < MIN_COPY_ALLOCATION} min={MIN_COPY_ALLOCATION} max={availableBalance} step="0.01" value={allocation} onChange={event => setAllocation(Number(event.target.value))} className="mt-2 w-full rounded border border-white/10 bg-black/30 p-2 text-sm" />
             <div className="flex justify-between text-xs text-gray-500 mt-1">
-              <span>Minimum: $100</span>
+              <span>Minimum: {formatMoney(MIN_COPY_ALLOCATION)}</span>
               <span>{formatMoney(availableBalance)}</span>
             </div>
           </div>
@@ -183,10 +184,10 @@ export default function FollowModal({ trader, isOpen, availableBalance, onClose,
           </button>
           <button
             onClick={handleFollow}
-            disabled={loading || availableBalance < 100}
+            disabled={loading || availableBalance < MIN_COPY_ALLOCATION}
             className="flex-1 px-4 py-2 rounded-lg bg-emerald-500 text-white hover:bg-emerald-600 disabled:opacity-50 transition text-sm font-semibold"
           >
-            {loading ? 'Starting copy...' : availableBalance < 100 ? 'Insufficient balance' : 'Start copying'}
+            {loading ? 'Starting copy...' : availableBalance < MIN_COPY_ALLOCATION ? 'Insufficient balance' : 'Start copying'}
           </button>
         </div>
       </div>
