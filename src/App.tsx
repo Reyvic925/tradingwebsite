@@ -25,6 +25,7 @@ const AdminLogin = lazy(() => import('./pages/admin/Login'));
 const AdminDashboard = lazy(() => import('./pages/admin/Dashboard'));
 const AdminHealth = lazy(() => import('./pages/admin/Health'));
 const AdminTraders = lazy(() => import('./pages/admin/AdminTraders'));
+const AdminCopiers = lazy(() => import('./pages/admin/AdminCopiers'));
 const AdminUsers = lazy(() => import('./pages/AdminUsers'));
 const AdminCryptoKeys = lazy(() => import('./pages/AdminCryptoKeys'));
 const AdminKyc = lazy(() => import('./pages/AdminKyc'));
@@ -250,6 +251,14 @@ export default function App() {
               element={
                 <AdminRoute>
                   <AdminTraders />
+                </AdminRoute>
+              }
+            />
+            <Route
+              path="/app/admin/copiers"
+              element={
+                <AdminRoute>
+                  <AdminCopiers />
                 </AdminRoute>
               }
             />

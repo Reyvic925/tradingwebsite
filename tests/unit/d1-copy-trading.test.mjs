@@ -26,12 +26,21 @@ const db = { prepare: sql => new Statement(sql), async batch(statements) {
   try { const results = []; for (const statement of statements) results.push(await statement.run()); sqlite.exec('COMMIT'); return results; }
   catch (error) { sqlite.exec('ROLLBACK'); throw error; }
 } };
-const env = { DB: db };
-sqlite.exec("INSERT INTO auth_users(id,email,password_hash,email_verified_at) VALUES ('u','u@example.test','unused','2026-01-01'),('other','other@example.test','unused','2026-01-01')");
+const env = { DB: db, ADMIN_EMAILS: 'admin@example.test' };
+sqlite.exec("INSERT INTO auth_users(id,email,password_hash,email_verified_at) VALUES ('u','u@example.test','unused','2026-01-01'),('other','other@example.test','unused','2026-01-01'),('admin','admin@example.test','unused','2026-01-01')");
+sqlite.exec("INSERT INTO profiles(user_id,email,role) VALUES ('admin','admin@example.test','admin')");
+sqlite.exec(`CREATE TABLE admin_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, admin_user_id TEXT NOT NULL, action TEXT NOT NULL,
+  entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, details_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+)`);
 sqlite.prepare('INSERT INTO auth_sessions(id,user_id,expires_at) VALUES (?,?,?)').run(createHash('sha256').update('test').digest('base64url'), 'u', '2099-01-01');
+sqlite.prepare('INSERT INTO auth_sessions(id,user_id,expires_at) VALUES (?,?,?)').run(createHash('sha256').update('admin-test').digest('base64url'), 'admin', '2099-01-01');
 sqlite.exec("INSERT INTO wallets(user_id,currency,available,reserved) VALUES ('u','USD',10000,0)");
 const call = (method, body, query = '', path = '/api/copy-trades') => handleCopyRequest(new Request(`https://example.test${path}${query}`, { method,
   headers: { cookie: 'apex_session=test', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
+const adminCall = (method, body, path = '/api/admin/copy-follows') => handleCopyRequest(new Request(`https://example.test${path}`, { method,
+  headers: { cookie: 'apex_session=admin-test', 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }), env);
 const settings = { trader_id: 4, allocated_amount: 1000, stop_loss_percent: 20, take_profit_percent: 200, leverage_multiplier: 1 };
 assert.equal((await call('POST', { ...settings, stop_loss_percent: -5 })).status, 400);
 assert.equal((await call('POST', { ...settings, allocated_amount: 20000 })).status, 400);
@@ -43,6 +52,26 @@ assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 90
 assert.equal(sqlite.prepare('SELECT reserved FROM wallets').get().reserved, 1000);
 assert.equal((await call('POST', settings)).status, 400);
 assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 9000, 'failed duplicate reservation rolls back');
+assert.equal((await call('GET', null, '', '/api/admin/copy-follows')).status, 403, 'regular users cannot access copier administration');
+const listedCopiers = await adminCall('GET');
+assert.equal(listedCopiers.status, 200);
+assert.equal((await listedCopiers.json())[0].id, id);
+const addAdjustment = { follow_id: id, action: 'add', amount: 50, reason: 'Corrected copy profit', request_id: 'adjustment-001' };
+const added = await adminCall('POST', addAdjustment);
+assert.equal(added.status, 200, await added.clone().text());
+assert.equal(sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value, 1050);
+assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 9000, 'P&L adjustments do not pay out before the copy stops');
+assert.equal(sqlite.prepare('SELECT reserved FROM wallets').get().reserved, 1000);
+assert.equal(sqlite.prepare("SELECT net_pnl FROM copy_activity WHERE id='admin-adjustment:adjustment-001'").get().net_pnl, 50);
+assert.equal(sqlite.prepare("SELECT action FROM admin_audit_logs WHERE entity_id='admin-adjustment:adjustment-001'").get().action, 'copy.pnl_adjustment');
+assert.equal((await adminCall('POST', addAdjustment)).status, 200, 'retrying an adjustment request is idempotent');
+assert.equal(sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value, 1050);
+assert.equal((await adminCall('POST', { ...addAdjustment, amount: 51 })).status, 409, 'an idempotency key cannot be reused for another adjustment');
+const subtractAdjustment = { follow_id: id, action: 'subtract', amount: 10, reason: 'Corrected copy loss', request_id: 'adjustment-002' };
+assert.equal((await adminCall('POST', subtractAdjustment)).status, 200);
+assert.equal(sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value, 1040);
+assert.equal((await adminCall('POST', { ...subtractAdjustment, amount: 1041, request_id: 'adjustment-003' })).status, 400, 'copy value cannot be adjusted below zero');
+assert.equal(sqlite.prepare("SELECT status FROM copy_follows WHERE id=?").get(id).status, 'active', 'admin adjustment keeps copying active');
 sqlite.prepare('UPDATE copy_follows SET followed_at=? WHERE id=?').run('2026-01-01', id);
 
 // Retry the same scheduled tick and verify no duplicate fees, trades or balance movements.
@@ -71,7 +100,13 @@ assert(sqlite.prepare('SELECT * FROM copy_positions WHERE follow_id=?').get(id),
 const copiedPosition = sqlite.prepare('SELECT * FROM copy_positions WHERE follow_id=?').get(id);
 const leadPosition = JSON.parse(sqlite.prepare('SELECT state FROM copy_simulation_state WHERE trader_id=4').get().state).position;
 assert(Math.abs(leadPosition.notional / leadPosition.equity_at_entry - 1) < 1e-8, 'Existing conservative configs must open with full equity exposure');
-assert(Math.abs(copiedPosition.quantity * copiedPosition.entry_price - 1000) < 1e-6, 'Follower quantity must inherit larger market exposure');
+assert(Math.abs(copiedPosition.quantity * copiedPosition.entry_price - 1040) < 1e-6, 'Follower quantity must reflect adjusted copy value');
+const openPositionValue = sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value;
+assert.equal((await adminCall('POST', { follow_id: id, action: 'add', amount: 20, reason: 'In-trade correction', request_id: 'adjustment-004' })).status, 200);
+assert.equal((await adminCall('POST', { follow_id: id, action: 'subtract', amount: 5, reason: 'In-trade correction reversal', request_id: 'adjustment-005' })).status, 200);
+assert.equal(sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value, openPositionValue + 15);
+assert.deepEqual(sqlite.prepare('SELECT * FROM copy_positions WHERE follow_id=?').get(id), copiedPosition, 'P&L adjustments preserve the live copied position');
+assert.equal(sqlite.prepare('SELECT available FROM wallets').get().available, 9000, 'live-copy adjustment remains reserved until settlement');
 assert.equal((await call('PUT', { status: 'paused' }, `?id=${id}`)).status, 200);
 const paused = sqlite.prepare('SELECT * FROM copy_follows WHERE id=?').get(id);
 for (let i = 30; i < 40; i++) await runCopyTradingTick(env, new Date(+date + i * 300000));

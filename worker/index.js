@@ -82,7 +82,7 @@ export default {
       return handleAdminUsersRequest(request, env);
     }
 
-    if (['/api/copy-trades', '/api/copy-summary', '/api/copy-activity'].includes(url.pathname)) {
+    if (['/api/copy-trades', '/api/copy-summary', '/api/copy-activity', '/api/admin/copy-follows'].includes(url.pathname)) {
       return handleCopyRequest(request, env);
     }
 

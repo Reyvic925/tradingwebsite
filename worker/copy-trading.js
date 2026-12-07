@@ -1,5 +1,6 @@
 import { loadCopyQuotes } from './copy-quotes.js';
 import { getAuthenticatedUser } from './auth.js';
+import { getD1Admin } from './admin-auth.js';
 import { validateCopyRisk, valueCopy } from '../shared/copy-risk.js';
 import { normalizeSyntheticConfig, seededRandom, simulateTick } from '../api-handlers/synthetic-simulation.js';
 
@@ -13,7 +14,7 @@ const MARK_HERGOTT_TRADER_ID = 4;
 const MARK_COPY_TRADE_STOP_LOSS_USD = 5;
 
 // Optimistic revision + unique event IDs make retries and overlapping ticks safe.
-export async function applyCopyEvent(db, follow, result, event, position = undefined) {
+export async function applyCopyEvent(db, follow, result, event, position = undefined, extraStatements = []) {
   if (await statement(db, 'SELECT id FROM copy_activity WHERE id=?', event.id).first()) return false;
   const guard = `EXISTS (SELECT 1 FROM copy_follows WHERE id = ? AND revision = ? AND status <> 'stopped')`;
   const status = result.reason ? 'stopped' : (event.status || follow.status);
@@ -33,6 +34,7 @@ export async function applyCopyEvent(db, follow, result, event, position = undef
     follow.id, position.event_id, position.symbol, position.side, position.quantity, position.entry_price, position.mark_price, position.total_fees || 0, ...values));
   if (position === null || status === 'stopped') statements.push(statement(db,
     `DELETE FROM copy_positions WHERE follow_id=? AND ${guard}`, follow.id, ...values));
+  const updateIndex = statements.length;
   statements.push(
     statement(db, `UPDATE copy_follows SET current_value=?, peak_value=?, fee_high_water=?, fees=fees+?,
       status=?,stop_reason=?,revision=revision+1,updated_at=?,last_tick=max(last_tick,?)
@@ -41,8 +43,9 @@ export async function applyCopyEvent(db, follow, result, event, position = undef
       result.value, result.peak, result.feeHighWater, result.fee, status,
       result.reason || (status === 'stopped' ? event.reason : null), event.at, event.tick || 0, ...values, event.id, follow.id),
   );
+  statements.push(...extraStatements);
   const batch = await db.batch(statements);
-  return Number(batch.at(-1).meta?.changes || 0) > 0;
+  return Number(batch[updateIndex].meta?.changes || 0) > 0;
 }
 
 async function listFollows(db, userId, history = false) {
@@ -55,9 +58,102 @@ async function listFollows(db, userId, history = false) {
 export async function handleCopyRequest(request, env) {
   const url = new URL(request.url);
   try {
+    const db = env.DB;
+    if (url.pathname === '/api/admin/copy-follows') {
+      const admin = await getD1Admin(request, env);
+      if (!admin) return json({ error: 'Forbidden' }, 403);
+      if (request.method === 'GET') {
+        const { results } = await statement(db, `SELECT f.*,u.email,p.full_name,t.name AS trader_name,
+            cp.symbol AS open_symbol,cp.side AS open_side
+          FROM copy_follows f
+          JOIN auth_users u ON u.id=f.user_id
+          LEFT JOIN profiles p ON p.user_id=f.user_id
+          JOIN traders t ON t.id=f.trader_id
+          LEFT JOIN copy_positions cp ON cp.follow_id=f.id
+          WHERE f.status IN ('active','paused')
+          ORDER BY f.updated_at DESC,f.followed_at DESC LIMIT 500`).all();
+        return json((results || []).map(rowToFollow));
+      }
+      if (request.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return json({ error: 'A valid JSON body is required.' }, 400);
+      }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ error: 'A valid JSON object is required.' }, 400);
+      const followId = String(body.follow_id || '').trim();
+      const action = String(body.action || '');
+      const amount = Number(body.amount);
+      const reason = String(body.reason || '').trim();
+      const requestId = String(body.request_id || '').trim();
+      if (!followId || !['add', 'subtract'].includes(action) || !Number.isFinite(amount) || amount <= 0 ||
+        amount > 1e9 || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-5 ||
+        reason.length < 3 || reason.length > 500 || !/^[a-zA-Z0-9-]{8,100}$/.test(requestId)) {
+        return json({ error: 'Provide a copy, add/subtract action, positive amount in cents, reason, and unique request_id.' }, 400);
+      }
+
+      const eventId = `admin-adjustment:${requestId}`;
+      const signedAmount = action === 'add' ? amount : -amount;
+      const eventReason = `Admin P&L adjustment: ${reason}`;
+      const priorEvent = await statement(db, 'SELECT * FROM copy_activity WHERE id=?', eventId).first();
+      if (priorEvent) {
+        const audit = await statement(db, `SELECT admin_user_id FROM admin_audit_logs
+          WHERE entity_type='copy_adjustment' AND entity_id=?`, eventId).first();
+        if (priorEvent.follow_id !== followId || Number(priorEvent.net_pnl) !== signedAmount ||
+          priorEvent.reason !== eventReason || audit?.admin_user_id !== admin.id) {
+          return json({ error: 'Request ID was already used for a different adjustment.' }, 409);
+        }
+        const current = await statement(db, 'SELECT * FROM copy_follows WHERE id=?', followId).first();
+        return json({ ok: true, duplicate: true, follow: current ? rowToFollow(current) : null });
+      }
+
+      const follow = await statement(db, `SELECT * FROM copy_follows
+        WHERE id=? AND status IN ('active','paused')`, followId).first();
+      if (!follow) return json({ error: 'Active or paused copy not found.' }, 404);
+      const previousValue = Number(follow.current_value);
+      const nextValue = Math.round((previousValue + signedAmount + Number.EPSILON) * 100) / 100;
+      if (!Number.isFinite(nextValue) || nextValue < 0) return json({ error: 'Subtraction cannot reduce the copy value below zero.' }, 400);
+
+      const at = new Date().toISOString();
+      const result = {
+        value: nextValue,
+        fee: 0,
+        peak: Math.max(Number(follow.peak_value), nextValue),
+        feeHighWater: action === 'add'
+          ? Math.max(Number(follow.fee_high_water), nextValue)
+          : Number(follow.fee_high_water),
+      };
+      const audit = statement(db, `INSERT INTO admin_audit_logs
+        (admin_user_id,action,entity_type,entity_id,details_json)
+        SELECT ?,'copy.pnl_adjustment','copy_adjustment',?,
+          json_object('request_id',?,'amount',?,'reason',?,'previous_value',?,'new_value',?)
+        WHERE changes()=1`,
+        admin.id, eventId, requestId, signedAmount, reason, previousValue, nextValue);
+      const applied = await applyCopyEvent(db, follow, result, {
+        id: eventId,
+        kind: 'admin_adjustment',
+        reason: eventReason,
+        at,
+      }, undefined, [audit]);
+      if (!applied) {
+        const duplicate = await statement(db, 'SELECT * FROM copy_activity WHERE id=?', eventId).first();
+        const duplicateAudit = await statement(db, `SELECT admin_user_id FROM admin_audit_logs
+          WHERE entity_type='copy_adjustment' AND entity_id=?`, eventId).first();
+        if (duplicate?.follow_id === followId && Number(duplicate.net_pnl) === signedAmount &&
+          duplicate.reason === eventReason && duplicateAudit?.admin_user_id === admin.id) {
+          const current = await statement(db, 'SELECT * FROM copy_follows WHERE id=?', followId).first();
+          return json({ ok: true, duplicate: true, follow: current ? rowToFollow(current) : null });
+        }
+        return json({ error: 'Copy changed while applying the adjustment. Refresh and retry.' }, 409);
+      }
+      const updated = await statement(db, 'SELECT * FROM copy_follows WHERE id=?', followId).first();
+      return json({ ok: true, follow: updated ? rowToFollow(updated) : null });
+    }
+
     const user = await getAuthenticatedUser(request, env);
     if (!user) return json({ error: 'Unauthorized' }, 401);
-    const db = env.DB;
     if (url.pathname === '/api/copy-activity' && request.method === 'GET') {
       const id = url.searchParams.get('followId');
       const { results } = await statement(db, `SELECT a.*,t.name AS trader_name FROM copy_activity a
