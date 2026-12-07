@@ -30,13 +30,28 @@ export default function CopyActivity({ followId }: { followId?: string }) {
     {loading && <p className="mt-3 text-gray-400">Loading activity…</p>}
     {!loading && !error && !entries.length && <p className="mt-3 text-gray-400">No copy activity yet.</p>}
     <div className="mt-3 max-h-96 overflow-auto divide-y divide-white/10">
-      {entries.map(entry => <article key={entry.id} className="py-3 text-xs">
-        <div className="flex flex-wrap justify-between gap-2"><strong>{entry.trader_name} · {entry.kind}</strong><time>{new Date(entry.created_at).toLocaleString()}</time></div>
-        {entry.symbol && <p className="mt-2">{entry.side} {Number(entry.quantity).toFixed(6)} {entry.symbol} · Entry {formatPrice(Number(entry.entry_price))} · Mark / exit {formatPrice(Number(entry.exit_price))}</p>}
-        <p className="mt-2 text-gray-400">{entry.reason.replaceAll('_', ' ')} · Gross change {formatMoney(entry.gross_pnl)} · Fees {formatMoney(entry.fees)}</p>
-        <p className={`mt-1 ${entry.net_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>Net change {formatMoney(entry.net_pnl)} · Copy value {formatMoney(entry.value_after)}</p>
-        {entry.trade_pnl != null && <p className={`mt-1 ${entry.trade_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>Realized trade P&amp;L after fees: {formatMoney(entry.trade_pnl)}</p>}
-      </article>)}
+      {entries.map(entry => {
+        const isAdminAdjustment = entry.kind === 'admin_adjustment';
+        const isGain = entry.net_pnl >= 0;
+        return <article key={entry.id} className="py-3 text-xs">
+          <div className="flex flex-wrap justify-between gap-2">
+            <strong className={isAdminAdjustment ? isGain ? 'text-emerald-300' : 'text-rose-300' : ''}>
+              {isAdminAdjustment
+                ? `${isGain ? 'Gain' : 'Loss'} of ${formatMoney(Math.abs(entry.net_pnl))}`
+                : `${entry.trader_name} · ${entry.kind}`}
+            </strong>
+            <time>{new Date(entry.created_at).toLocaleString()}</time>
+          </div>
+          {entry.symbol && <p className="mt-2">{entry.side} {Number(entry.quantity).toFixed(6)} {entry.symbol} · Entry {formatPrice(Number(entry.entry_price))} · Mark / exit {formatPrice(Number(entry.exit_price))}</p>}
+          {!isAdminAdjustment && (
+            <>
+              <p className="mt-2 text-gray-400">{entry.reason.replaceAll('_', ' ')} · Gross change {formatMoney(entry.gross_pnl)} · Fees {formatMoney(entry.fees)}</p>
+              <p className={`mt-1 ${entry.net_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>Net change {formatMoney(entry.net_pnl)} · Copy value {formatMoney(entry.value_after)}</p>
+              {entry.trade_pnl != null && <p className={`mt-1 ${entry.trade_pnl >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>Realized trade P&amp;L after fees: {formatMoney(entry.trade_pnl)}</p>}
+            </>
+          )}
+        </article>;
+      })}
     </div>
   </section>;
 }
