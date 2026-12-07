@@ -37,7 +37,7 @@ export default function CopyActivity({ followId }: { followId?: string }) {
           <div className="flex flex-wrap justify-between gap-2">
             <strong className={isAdminAdjustment ? isGain ? 'text-emerald-300' : 'text-rose-300' : ''}>
               {isAdminAdjustment
-                ? `${isGain ? 'Gain' : 'Loss'} of ${formatMoney(Math.abs(entry.net_pnl))}`
+                ? `Spike ${isGain ? 'gain' : 'loss'} of ${formatMoney(Math.abs(entry.net_pnl))}`
                 : `${entry.trader_name} · ${entry.kind}`}
             </strong>
             <time>{new Date(entry.created_at).toLocaleString()}</time>
