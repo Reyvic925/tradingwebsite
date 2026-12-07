@@ -29,12 +29,17 @@ for (const scenario of scenarios) {
       const expected = result.trade.side === 'BUY'
         ? result.trade.quantity * (result.trade.exit_price - result.trade.entry_price)
         : result.trade.quantity * (result.trade.entry_price - result.trade.exit_price);
-      assert.equal(result.trade.pnl, Number(expected.toFixed(2)));
+      assert(Math.abs(result.trade.pnl - (expected - result.trade.fees)) < 0.02);
       trades.push(result.trade);
     }
   }
 
-  const metrics = calculateSyntheticMetrics({ startingEquity: config.startingEquity, trades, snapshots });
+  const metrics = calculateSyntheticMetrics({
+    startingEquity: config.startingEquity,
+    trades,
+    snapshots,
+    simulationMaxDrawdownPercent: state.maxDrawdown,
+  });
   assert(Number.isFinite(metrics.total_return));
   assert(Number.isFinite(metrics.current_equity));
   assert(Number.isFinite(metrics.max_drawdown));

@@ -290,8 +290,11 @@ export async function runCopyTradingTick(env, now = new Date(), { quoteProvider,
       const batch = [statement(db, `INSERT OR IGNORE INTO copy_simulation_ticks (trader_id,tick,change,detail,created_at)
         SELECT ?,?,?,?,? WHERE ${guard}`, trader.id, tick, change, JSON.stringify(result), at, ...guardArgs)];
       const position = result.state.position;
-      const openPnl = position ? (position.side === 'BUY' ? 1 : -1) * (result.state.prices[position.symbol] - position.entry_price) * position.quantity - position.entry_fee : 0;
-      const markedTrade = position ? { ...position, pnl: openPnl, pnl_percent: openPnl / position.equity_at_entry * 100, fees: position.entry_fee } : null;
+      const openFees = position ? Number(position.entry_fee || 0) + Number(position.borrowFeesAccrued || 0) : 0;
+      const openPnl = position
+        ? (position.side === 'BUY' ? 1 : -1) * (result.state.prices[position.symbol] - position.entry_price) * position.quantity - openFees
+        : 0;
+      const markedTrade = position ? { ...position, pnl: openPnl, pnl_percent: openPnl / position.equity_at_entry * 100, fees: openFees } : null;
       for (const trade of [result.trade || markedTrade].filter(Boolean)) {
         batch.push(statement(db, `INSERT INTO trader_trades
           (trader_id,event_id,symbol,side,quantity,entry_price,exit_price,pnl,pnl_percent,status,traded_at,closed_at,fees,close_reason,price_basis,entry_price_source,entry_quote_at,exit_price_source,exit_quote_at,price_review_status)
@@ -334,24 +337,37 @@ export async function runCopyTradingTick(env, now = new Date(), { quoteProvider,
         if (!Number.isFinite(price)) continue;
         const leadTrade = await statement(db, 'SELECT status,exit_price,close_reason FROM trader_trades WHERE event_id=?', position.event_id).first();
         const leadClosed = leadTrade?.status === 'CLOSED';
+        const leaderPosition = detail.state.position?.event_id === position.event_id ? detail.state.position : null;
+        const leaderTrade = detail.trade?.event_id === position.event_id ? detail.trade : null;
+        const leaderBorrowAccrued = Number(leaderPosition?.borrowFeesAccrued
+          ?? leaderTrade?.borrowFeesAccrued
+          ?? position.leadBorrowFeesSeen
+          ?? 0);
+        const leaderBorrowDelta = Math.max(0, leaderBorrowAccrued - Number(position.leadBorrowFeesSeen || 0));
+        const leaderQuantity = Number(leaderPosition?.quantity
+          ?? leaderTrade?.quantity
+          ?? position.leader_quantity
+          ?? position.quantity);
+        const borrowFee = leaderQuantity > 0 ? leaderBorrowDelta * position.quantity / leaderQuantity : 0;
         let mark = leadClosed ? leadTrade.exit_price : price;
         const direction = position.side === 'BUY' ? 1 : -1;
         const netTradePnl = direction * (mark - position.entry_price) * position.quantity
-          - Number(position.total_fees || 0) - mark * position.quantity * 0.0001;
+          - Number(position.total_fees || 0) - borrowFee - mark * position.quantity * 0.0001;
         const tradeStopReached = trader.id === MARK_HERGOTT_TRADER_ID && netTradePnl <= -MARK_COPY_TRADE_STOP_LOSS_USD;
         const closing = leadClosed || tradeStopReached;
         if (tradeStopReached && !leadClosed) mark *= 1 - direction * 0.0002;
         if (closing) closeReason = tradeStopReached ? 'trade_stop_loss' : leadTrade.close_reason;
         delta = (position.side === 'BUY' ? 1 : -1) * (mark - position.mark_price) * position.quantity;
-        executionFees = closing ? mark * position.quantity * 0.0001 : 0;
+        executionFees = borrowFee + (closing ? mark * position.quantity * 0.0001 : 0);
         trade = { ...position, exit_price: mark };
-        nextPosition = closing ? null : { ...position, mark_price: mark };
+        nextPosition = closing ? null : { ...position, mark_price: mark, leadBorrowFeesSeen: leaderBorrowAccrued };
         if (closing) kind = 'closed';
       } else if (detail.openedTrade && follow.status === 'active') {
         const opened = detail.openedTrade;
         const quantity = opened.quantity * follow.current_value / opened.equity_at_entry * follow.leverage_multiplier;
         const mark = detail.state.prices[opened.symbol];
-        position = { ...opened, quantity, mark_price: mark };
+        position = { ...opened, leader_quantity: opened.quantity,
+          leadBorrowFeesSeen: Number(opened.borrowFeesAccrued || 0), quantity, mark_price: mark };
         delta = (opened.side === 'BUY' ? 1 : -1) * (mark - opened.entry_price) * quantity;
         executionFees = opened.entry_price * quantity * 0.0001;
         trade = { ...position, exit_price: mark };

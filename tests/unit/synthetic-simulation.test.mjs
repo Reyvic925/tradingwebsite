@@ -1,5 +1,6 @@
-import assert from 'assert';
+import assert from 'node:assert/strict';
 import {
+  analyzeMarketRegime,
   deriveMetrics,
   normalizeSyntheticConfig,
   simulateTick,
@@ -11,9 +12,10 @@ const config = normalizeSyntheticConfig({
   startingEquity: 100000,
   compounding: true,
 });
-
 assert.deepEqual(config.assets, ['BTC-USD']);
 assert.equal(config.compounding, true);
+assert.equal(config.maxDrawdownLimitPercent, 20);
+assert.equal(config.maxExposureFraction, 0.5);
 
 const initialState = { equity: 100000, prices: {}, peakEquity: 100000, lossStreak: 0 };
 const first = simulateTick({ traderId: 7, tickId: 1, timestamp: '2026-01-01T00:00:00.000Z', config, state: initialState });
@@ -44,7 +46,7 @@ const otherTrader = simulateTick({ traderId: 99, tickId: 1, timestamp: '2026-01-
 assert.deepEqual(first.marketMoves, otherTrader.marketMoves, 'market shocks must be shared across traders');
 let running = initialState;
 const closed = [];
-for (let tick = 1; tick <= 300; tick++) {
+for (let tick = 1; tick <= 300; tick += 1) {
   const result = simulateTick({ traderId: 7, tickId: tick, timestamp: new Date(tick * 300000).toISOString(), config, state: running });
   running = result.state;
   if (result.trade) closed.push(result.trade);
@@ -54,159 +56,269 @@ assert(closed.some(trade => trade.pnl > 0));
 assert(closed.every(trade => trade.fees > 0));
 assert(closed.every(trade => Date.parse(trade.closed_at) > Date.parse(trade.traded_at)), 'positions must persist between ticks');
 
-console.log('SYNTHETIC SIMULATION OK');
+assert.equal(analyzeMarketRegime([100, 100.1, 100.2, 100.3, 100.4, 100.5, 100.6], 'BTC-USD').regime, 'trend');
+assert.equal(analyzeMarketRegime([100, 100.1, 100, 100.1, 100, 100.1, 100], 'BTC-USD').regime, 'range');
+assert.equal(analyzeMarketRegime([100, 104, 98, 103, 97, 102, 98], 'BTC-USD').regime, 'high_volatility');
 
-// Market execution must use timestamped quotes without synthetic price drift.
-const quotedConfig = { ...config, minimumSignalBps: 0, session: 'crypto', spreadBps: 0, slippageBps: 0, feeBps: 0 };
 const quoteTime = '2026-11-14T12:00:00.000Z';
-const quote = { price: 96321.45, quote_updated_at: quoteTime, price_source: 'Fixture exchange', quote_stale: false };
-let marketState = { ...initialState, prices: { 'BTC-USD': 43200 } };
-let marketEntry;
-for (let tick = 1; tick <= 20 && !marketEntry; tick++) {
-  const result = simulateTick({ traderId: 7, tickId: tick, timestamp: quoteTime,
-    config: quotedConfig, state: marketState, marketQuotes: { 'BTC-USD': quote } });
-  assert.equal(result.state.prices['BTC-USD'], quote.price);
-  marketState = result.state;
-  marketEntry = result.openedTrade;
-}
-assert(marketEntry, 'strategy opens from a provider quote');
-assert.equal(marketEntry.entry_price, quote.price);
-assert.equal(marketEntry.price_basis, 'market');
-assert.equal(marketEntry.entry_quote_at, quoteTime);
-assert.equal(marketEntry.entry_price_source, 'Fixture exchange');
-const closeQuote = { ...quote, price: 97000 };
-const marketClose = simulateTick({ traderId: 7, tickId: 30, timestamp: quoteTime, config: quotedConfig,
-  state: marketState, marketQuotes: { 'BTC-USD': closeQuote } });
-assert.equal(marketClose.trade.exit_price, closeQuote.price);
-assert.equal(marketClose.trade.exit_quote_at, quoteTime);
-assert.equal(marketClose.trade.exit_price_source, 'Fixture exchange');
-assert.throws(() => simulateTick({ traderId: 7, tickId: 31, timestamp: quoteTime, config: quotedConfig,
-  state: marketState, marketQuotes: {} }), /Missing position quote/);
-for (const invalid of [{ ...quote, quote_stale: true }, { ...quote, price: 0 },
-  { ...quote, quote_updated_at: '2020-01-01T00:00:00Z' }, { ...quote, quote_updated_at: '2030-01-01T00:00:00Z' }]) {
-  assert.throws(() => simulateTick({ traderId: 7, tickId: 32, timestamp: quoteTime,
-    config: quotedConfig, state: initialState, marketQuotes: { 'BTC-USD': invalid } }), /Invalid execution quote/);
-}
-console.log('MARKET_PRICE_EXECUTION_TESTS_PASSED');
+const quotePrice = 96321.45;
+const quoteAt = (price, tick) => {
+  const at = new Date(Date.parse(quoteTime) + tick * 60000).toISOString();
+  return { price, quote_updated_at: at, price_source: 'Fixture exchange', quote_stale: false };
+};
+const quotedConfig = {
+  ...config,
+  minimumSignalBps: 6,
+  session: 'crypto',
+  spreadBps: 0,
+  slippageBps: 0,
+  feeBps: 0,
+};
 
-let noSignalState = { ...initialState, priceBasis: 'market', prices: { 'BTC-USD': quote.price }, signals: { 'BTC-USD': 0 } };
-for (let tick = 1; tick <= 20; tick++) {
-  const result = simulateTick({ traderId: 7, tickId: tick, timestamp: quoteTime,
-    config: { ...quotedConfig, minimumSignalBps: 6 }, state: noSignalState, marketQuotes: { 'BTC-USD': quote } });
-  assert.equal(result.openedTrade, null, 'flat price signals must not create cost-driven random entries');
+function openTrend(strategyType, slope, extraConfig = {}) {
+  const traderConfig = { ...quotedConfig, strategyType, ...extraConfig };
+  let state = { ...initialState, equity: 100000, peakEquity: 100000 };
+  for (let tick = 1; tick <= 120; tick += 1) {
+    const price = quotePrice * (1 + slope * tick);
+    const result = simulateTick({
+      traderId: 7,
+      tickId: tick,
+      timestamp: quoteAt(price, tick).quote_updated_at,
+      config: traderConfig,
+      state,
+      marketQuotes: { 'BTC-USD': quoteAt(price, tick) },
+    });
+    state = result.state;
+    if (result.openedTrade) return { ...result, state, config: traderConfig, tick };
+  }
+  return null;
+}
+
+const marketEntry = openTrend('momentum', 0.001);
+assert(marketEntry, 'a sustained trend should produce a market-backed entry');
+assert.equal(marketEntry.openedTrade.side, 'BUY');
+assert.equal(marketEntry.openedTrade.price_basis, 'market');
+assert.equal(marketEntry.openedTrade.entry_quote_at, quoteAt(quotePrice * (1 + 0.001 * marketEntry.tick), marketEntry.tick).quote_updated_at);
+assert.equal(marketEntry.openedTrade.entry_price_source, 'Fixture exchange');
+assert(marketEntry.openedTrade.notional <= marketEntry.state.peakEquity * 0.5 + 0.01);
+
+const bearishEntry = openTrend('momentum', -0.001, {
+  enforceTargetWinRate: true,
+  targetWinRate: 0.99,
+  directionBias: 0.99,
+});
+assert(bearishEntry, 'a sustained bearish trend should produce an entry');
+assert.equal(bearishEntry.openedTrade.side, 'SELL', 'direction follows the market signal rather than a configured win-rate bias');
+assert.equal(normalizeSyntheticConfig({ enforceTargetWinRate: true }).enforceTargetWinRate, undefined);
+const borrowAt = new Date(Date.parse(bearishEntry.openedTrade.traded_at) + 24 * 60 * 60 * 1000).toISOString();
+const borrowQuote = { ...quoteAt(bearishEntry.openedTrade.entry_price, bearishEntry.tick + 1440), quote_updated_at: borrowAt };
+const borrowMark = simulateTick({
+  traderId: 7,
+  tickId: bearishEntry.tick + 1440,
+  timestamp: borrowAt,
+  config: { ...quotedConfig, advancePositionAge: false, dailyLossLimitPercent: 100 },
+  state: bearishEntry.state,
+  marketQuotes: { 'BTC-USD': borrowQuote },
+});
+assert(borrowMark.state.position.borrowFeesAccrued > 0, 'short positions accrue borrow costs over elapsed time');
+assert(borrowMark.state.equity < bearishEntry.state.equity, 'short borrow costs reduce marked equity');
+
+const entryPrice = marketEntry.openedTrade.entry_price;
+const closingTick = marketEntry.tick + 1;
+const closeQuote = quoteAt(entryPrice * 1.001, closingTick);
+const marketClose = simulateTick({
+  traderId: 7,
+  tickId: closingTick,
+  timestamp: closeQuote.quote_updated_at,
+  config: quotedConfig,
+  state: {
+    ...marketEntry.state,
+    position: { ...marketEntry.state.position, age: 3 },
+  },
+  marketQuotes: { 'BTC-USD': closeQuote },
+});
+assert(marketClose.trade, 'an aged position should close');
+assert.equal(marketClose.trade.exit_price, closeQuote.price);
+assert.equal(marketClose.trade.exit_quote_at, closeQuote.quote_updated_at);
+assert.equal(marketClose.trade.exit_price_source, 'Fixture exchange');
+assert.equal(marketClose.trade.close_reason, 'max_holding_ticks');
+
+let noSignalState = {
+  ...initialState,
+  priceBasis: 'market',
+  prices: { 'BTC-USD': quotePrice },
+  priceHistory: { 'BTC-USD': Array(7).fill(quotePrice) },
+  marketAnalysis: { 'BTC-USD': analyzeMarketRegime(Array(7).fill(quotePrice), 'BTC-USD') },
+};
+for (let tick = 1; tick <= 20; tick += 1) {
+  const result = simulateTick({
+    traderId: 7,
+    tickId: tick,
+    timestamp: quoteAt(quotePrice, tick).quote_updated_at,
+    config: { ...quotedConfig, minimumSignalBps: 0 },
+    state: noSignalState,
+    marketQuotes: { 'BTC-USD': quoteAt(quotePrice, tick) },
+  });
+  assert.equal(result.openedTrade, null, 'flat prices must remain flat even with zero threshold');
   noSignalState = result.state;
 }
-const lossQuote = { ...quote, price: quote.price * 0.97 };
-const lossResult = simulateTick({ traderId: 7, tickId: 50, timestamp: quoteTime, config: quotedConfig,
-  state: { ...marketState, tradingDay: quoteTime.slice(0, 10), dailyOpeningEquity: 100000 }, marketQuotes: { 'BTC-USD': lossQuote } });
+
+for (const invalid of [
+  { ...quoteAt(quotePrice, 0), quote_stale: true },
+  { ...quoteAt(0, 0) },
+  { ...quoteAt(quotePrice, 0), quote_updated_at: '2020-01-01T00:00:00Z' },
+  { ...quoteAt(quotePrice, 0), quote_updated_at: '2030-01-01T00:00:00Z' },
+]) {
+  assert.throws(() => simulateTick({
+    traderId: 7,
+    tickId: 1,
+    timestamp: quoteTime,
+    config: quotedConfig,
+    state: initialState,
+    marketQuotes: { 'BTC-USD': invalid },
+  }), /Invalid execution quote/);
+}
+
+const lossPosition = marketEntry.state.position;
+const lossPrice = lossPosition.side === 'BUY' ? lossPosition.entry_price * 0.97 : lossPosition.entry_price * 1.03;
+const lossQuote = quoteAt(lossPrice, marketEntry.tick + 1);
+const lossResult = simulateTick({
+  traderId: 7,
+  tickId: marketEntry.tick + 1,
+  timestamp: lossQuote.quote_updated_at,
+  config: { ...quotedConfig, dailyLossLimitPercent: 1 },
+  state: {
+    ...marketEntry.state,
+    equity: 100000,
+    peakEquity: 100000,
+    tradingDay: lossQuote.quote_updated_at.slice(0, 10),
+    dailyOpeningEquity: 100000,
+  },
+  marketQuotes: { 'BTC-USD': lossQuote },
+});
 assert.equal(lossResult.trade.close_reason, 'daily_loss_limit');
 assert.equal(lossResult.state.dailyLossPaused, true);
 let pausedState = lossResult.state;
-for (let tick = 51; tick <= 70; tick++) {
-  const result = simulateTick({ traderId: 7, tickId: tick, timestamp: quoteTime, config: quotedConfig,
-    state: pausedState, marketQuotes: { 'BTC-USD': lossQuote } });
-  assert.equal(result.openedTrade, null, 'daily loss pause must stop new entries for the rest of the UTC day');
+for (let tick = marketEntry.tick + 2; tick < marketEntry.tick + 8; tick += 1) {
+  const result = simulateTick({
+    traderId: 7,
+    tickId: tick,
+    timestamp: quoteAt(lossPrice, tick).quote_updated_at,
+    config: { ...quotedConfig, dailyLossLimitPercent: 1 },
+    state: pausedState,
+    marketQuotes: { 'BTC-USD': quoteAt(lossPrice, tick) },
+  });
+  assert.equal(result.openedTrade, null, 'the daily loss pause must stop entries for the UTC day');
   pausedState = result.state;
 }
-const nextDay = '2026-11-15T12:00:00Z';
-const resumed = simulateTick({ traderId: 7, tickId: 71, timestamp: nextDay, config: quotedConfig,
-  state: pausedState, marketQuotes: { 'BTC-USD': { ...lossQuote, quote_updated_at: nextDay } } });
+const nextDayQuote = quoteAt(lossPrice, marketEntry.tick + 9);
+const nextDay = new Date(Date.parse(nextDayQuote.quote_updated_at) + 24 * 60 * 60 * 1000).toISOString();
+const resumed = simulateTick({
+  traderId: 7,
+  tickId: marketEntry.tick + 9,
+  timestamp: nextDay,
+  config: quotedConfig,
+  state: pausedState,
+  marketQuotes: { 'BTC-USD': { ...nextDayQuote, quote_updated_at: nextDay } },
+});
 assert.equal(resumed.state.dailyLossPaused, false);
 assert.equal(resumed.state.dailyOpeningEquity, pausedState.equity);
-console.log('SIGNAL_COST_AND_DAILY_LOSS_CONTROLS_PASSED');
 
-// Every market-backed strategy commits current equity to each new position.
-const sizingConfig = { assets: ['BTC-USD'], session: 'crypto', startingEquity: 1000,
-  minimumSignalBps: 0, spreadBps: 0, slippageBps: 0, feeBps: 0, dailyLossLimitPercent: 100 };
+const drawdownPosition = marketEntry.state.position;
+const drawdownPrice = drawdownPosition.side === 'BUY' ? drawdownPosition.entry_price * 0.5 : drawdownPosition.entry_price * 1.5;
+const drawdownQuote = quoteAt(drawdownPrice, marketEntry.tick + 1);
+const drawdownResult = simulateTick({
+  traderId: 7,
+  tickId: marketEntry.tick + 1,
+  timestamp: drawdownQuote.quote_updated_at,
+  config: { ...quotedConfig, dailyLossLimitPercent: 100, maxDrawdownLimitPercent: 20 },
+  state: {
+    ...marketEntry.state,
+    equity: 100000,
+    peakEquity: 100000,
+    tradingDay: drawdownQuote.quote_updated_at.slice(0, 10),
+    dailyOpeningEquity: 100000,
+  },
+  marketQuotes: { 'BTC-USD': drawdownQuote },
+});
+assert.equal(drawdownResult.trade.close_reason, 'max_drawdown_limit');
+assert.equal(drawdownResult.state.maxDrawdownHalted, true);
+const halted = simulateTick({
+  traderId: 7,
+  tickId: marketEntry.tick + 2,
+  timestamp: quoteAt(drawdownPrice, marketEntry.tick + 2).quote_updated_at,
+  config: quotedConfig,
+  state: drawdownResult.state,
+  marketQuotes: { 'BTC-USD': quoteAt(drawdownPrice, marketEntry.tick + 2) },
+});
+assert.equal(halted.openedTrade, null, 'the max drawdown limit permanently halts new entries');
+
+const sizingConfig = {
+  assets: ['BTC-USD'],
+  session: 'crypto',
+  startingEquity: 1000,
+  minimumSignalBps: 0,
+  spreadBps: 0,
+  slippageBps: 0,
+  feeBps: 0,
+  dailyLossLimitPercent: 100,
+};
+const initialTrendState = {
+  equity: 1500,
+  prices: {},
+  priceBasis: 'market',
+  peakEquity: 1500,
+  marketAnalysis: {
+    'BTC-USD': {
+      regime: 'trend',
+      observations: 7,
+      trendReturn: 0.01,
+      shortReturn: 0.01,
+      rangeDeviation: 0.01,
+      realizedVolatility: 0.0001,
+      volatilityFloor: 0.0006,
+      efficiency: 1,
+    },
+  },
+};
 let fullEntry;
 let entryTick;
 for (const strategyType of ['momentum', 'mean_reversion', 'scalper', 'swing', 'martingale', 'conservative']) {
+  const analysis = ['mean_reversion', 'martingale'].includes(strategyType)
+    ? { ...initialTrendState.marketAnalysis['BTC-USD'], regime: 'range' }
+    : initialTrendState.marketAnalysis['BTC-USD'];
   let entry;
-  for (let tick = 1; tick <= 100 && !entry; tick++) {
-    const result = simulateTick({ traderId: 7, tickId: tick, timestamp: quoteTime,
-      config: { ...sizingConfig, strategyType, compounding: false, maxExposureFraction: 0.05,
-        riskFraction: 0.001, marketPositionSizeMultiplier: 1 },
-      state: { equity: 1500, prices: {}, peakEquity: 1500 }, marketQuotes: { 'BTC-USD': quote } });
+  for (let tick = 1; tick <= 100 && !entry; tick += 1) {
+    const result = simulateTick({
+      traderId: 7,
+      tickId: tick,
+      timestamp: quoteAt(quotePrice, tick).quote_updated_at,
+      config: { ...sizingConfig, strategyType, compounding: false, maxExposureFraction: 0.05, riskFraction: 0.001 },
+      state: { ...initialTrendState, marketAnalysis: { 'BTC-USD': analysis } },
+      marketQuotes: { 'BTC-USD': quoteAt(quotePrice, tick) },
+    });
     if (result.openedTrade) {
       entry = result;
-      if (strategyType === 'conservative') { fullEntry = result; entryTick = tick; }
+      if (strategyType === 'conservative') {
+        fullEntry = result;
+        entryTick = tick;
+      }
     }
   }
-  assert(entry, `${strategyType} must open an eligible market position`);
-  assert(Math.abs(entry.openedTrade.notional - 1500) < 1e-8, `${strategyType} must use all current equity, including gains`);
+  assert(entry, `${strategyType} should open when its strategy signal is eligible`);
+  assert(Math.abs(entry.openedTrade.notional - 50) < 1e-8, `${strategyType} must honor the 5% exposure cap against starting equity`);
   assert.equal(entry.openedTrade.leverage, 1);
 }
-const held = simulateTick({ traderId: 7, tickId: entryTick + 1, timestamp: quoteTime,
-  config: { ...sizingConfig, strategyType: 'conservative' }, state: fullEntry.state,
-  marketQuotes: { 'BTC-USD': { ...quote, price: quote.price * 1.001 } } });
-assert.equal(held.state.position.quantity, fullEntry.openedTrade.quantity, 'Open positions retain their executed quantity');
-for (const move of [1.01, 0.99]) {
-  const closed = simulateTick({ traderId: 7, tickId: entryTick + 4, timestamp: quoteTime,
-    config: { ...sizingConfig, strategyType: 'conservative' },
-    state: { ...fullEntry.state, position: { ...fullEntry.state.position, age: 3 } },
-    marketQuotes: { 'BTC-USD': { ...quote, price: quote.price * move } } });
-  assert.equal(closed.trade.pnl, move > 1 ? 15 : -15);
-  const metrics = deriveMetrics({ startingEquity: 1500, equity: closed.state.equity,
-    trades: [closed.trade], history: [{ equity: 1500 }, { equity: closed.state.equity }] });
-  assert.equal(metrics.totalReturn, move > 1 ? 1 : -1);
-  assert.equal(metrics.winRate, move > 1 ? 100 : 0);
-}
-console.log('FULL_EQUITY_MARKET_POSITION_TESTS_PASSED');
 
-// Opt-in target-win policy: modelled profiles hit the configured rate while
-// still recording real losing trades and positive live equity growth.
-const targetConfig = normalizeSyntheticConfig({
-  ...config,
-  enforceTargetWinRate: true,
-  targetWinRate: 0.9,
-  directionBias: 0.9,
-  takeProfitVolatilityRatio: 1.5,
-  stopLossVolatilityRatio: 6,
-  maxHoldingTicks: 96,
+const held = simulateTick({
+  traderId: 7,
+  tickId: entryTick + 1,
+  timestamp: quoteAt(quotePrice * 1.001, entryTick + 1).quote_updated_at,
+  config: { ...sizingConfig, strategyType: 'conservative' },
+  state: { ...fullEntry.state, position: { ...fullEntry.state.position, age: 5 } },
+  marketQuotes: { 'BTC-USD': quoteAt(quotePrice * 1.001, entryTick + 1) },
 });
-assert.equal(targetConfig.enforceTargetWinRate, true);
-assert.equal(targetConfig.directionBias, 0.9);
+assert(held.trade, 'the conservative holding window should close at its configured age');
+assert.equal(held.trade.close_reason, 'max_holding_ticks');
 
-let targetWins = 0;
-let targetClosed = 0;
-let targetReturns = 0;
-const targetReasons = new Set();
-for (const traderId of [7, 42, 99]) {
-  let running = initialState;
-  for (let tick = 1; tick <= 1500; tick += 1) {
-    const result = simulateTick({ traderId, tickId: tick,
-      timestamp: new Date(tick * 300000).toISOString(), config: targetConfig, state: running });
-    running = result.state;
-    if (result.trade) {
-      targetClosed += 1;
-      targetWins += result.trade.pnl > 0 ? 1 : 0;
-      targetReasons.add(result.trade.close_reason);
-    }
-  }
-  targetReturns += ((running.equity - 100000) / 100000) * 100;
-}
-const targetWinRate = (targetWins / targetClosed) * 100;
-assert(targetWinRate >= 85 && targetWinRate <= 95, `target win rate out of range: ${targetWinRate}`);
-assert(targetWins < targetClosed, 'target policy must keep losing trades');
-assert(targetReasons.has('take_profit') && targetReasons.has('stop_loss'));
-assert(targetReturns > 0, 'target policy must improve live returns');
-console.log('TARGET_WIN_RATE_SIMULATION_TESTS_PASSED');
-
-// Quote-backed execution must still execute at provider prices under the target policy.
-const marketTargetConfig = { ...targetConfig, minimumSignalBps: 0, session: 'crypto',
-  spreadBps: 0, slippageBps: 0, feeBps: 0, maxHoldingTicks: 1 };
-let marketTargetState = { ...initialState, prices: { 'BTC-USD': quote.price }, signals: { 'BTC-USD': 0 } };
-let marketTargetEntry = null;
-for (let tick = 1; tick <= 20 && !marketTargetEntry; tick += 1) {
-  const result = simulateTick({ traderId: 7, tickId: tick, timestamp: quoteTime,
-    config: marketTargetConfig, state: marketTargetState, marketQuotes: { 'BTC-USD': quote } });
-  marketTargetState = result.state;
-  marketTargetEntry = result.openedTrade;
-}
-assert(marketTargetEntry, 'target policy must still open market-backed positions');
-const marketTargetClose = simulateTick({ traderId: 7, tickId: 21, timestamp: quoteTime,
-  config: marketTargetConfig, state: marketTargetState, marketQuotes: { 'BTC-USD': closeQuote } });
-assert(marketTargetClose.trade, 'target policy must close market-backed positions on the holding limit');
-assert.equal(marketTargetClose.trade.exit_price, closeQuote.price);
-assert.equal(marketTargetClose.trade.close_reason, 'max_holding_ticks');
-console.log('TARGET_POLICY_MARKET_EXECUTION_TESTS_PASSED');
+console.log('MARKET_REGIME_RISK_AND_EXECUTION_TESTS_PASSED');

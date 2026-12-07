@@ -66,8 +66,6 @@ async function processTrader(trader, now) {
       assets: trader.asset_focus,
       session: trader.session_type,
       startingEquity,
-      targetReturnProfile: trader.total_return,
-      targetWinRate: Number(trader.win_rate_trades) / 100,
       riskProfile: trader.risk_score,
     });
     const initialState = {
@@ -168,10 +166,9 @@ async function processTrader(trader, now) {
   ]);
   const metrics = calculateSyntheticMetrics({
     startingEquity: config.startingEquity,
-    targetReturnProfile: config.targetReturnProfile,
-    metricBaseline: config.metricBaseline,
     trades,
     snapshots,
+    simulationMaxDrawdownPercent: state.maxDrawdown,
   });
   const { error: updateError } = await supabase.from('traders').update({
     ...metrics,

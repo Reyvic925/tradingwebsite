@@ -106,8 +106,10 @@ for (let i = 1; i < 30 && !sqlite.prepare('SELECT * FROM copy_positions WHERE fo
 assert(sqlite.prepare('SELECT * FROM copy_positions WHERE follow_id=?').get(id), 'copy opens an actual position');
 const copiedPosition = sqlite.prepare('SELECT * FROM copy_positions WHERE follow_id=?').get(id);
 const leadPosition = JSON.parse(sqlite.prepare('SELECT state FROM copy_simulation_state WHERE trader_id=4').get().state).position;
-assert(Math.abs(leadPosition.notional / leadPosition.equity_at_entry - 1) < 1e-8, 'Existing conservative configs must open with full equity exposure');
-assert(Math.abs(copiedPosition.quantity * copiedPosition.entry_price - 1040) < 1e-6, 'Follower quantity must reflect adjusted copy value');
+const leadExposure = leadPosition.notional / leadPosition.equity_at_entry;
+assert(leadExposure <= 0.15 + 1e-8, 'Conservative positions must respect the profile exposure cap');
+assert(Math.abs(copiedPosition.quantity * copiedPosition.entry_price - 1040 * leadExposure) < 1e-6,
+  'Follower exposure must scale from the leader position and adjusted copy value');
 const openPositionValue = sqlite.prepare('SELECT current_value FROM copy_follows WHERE id=?').get(id).current_value;
 assert.equal((await adminCall('POST', { follow_id: id, action: 'add', amount: 20, reason: 'In-trade correction', request_id: 'adjustment-004' })).status, 200);
 assert.equal((await adminCall('POST', { follow_id: id, action: 'subtract', amount: 5, reason: 'In-trade correction reversal', request_id: 'adjustment-005' })).status, 200);

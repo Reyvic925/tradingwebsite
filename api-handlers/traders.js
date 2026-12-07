@@ -22,8 +22,6 @@ async function syncTraderSimulationState(trader, resetMetricBaseline = false) {
     assets: trader.asset_focus,
     session: trader.session_type || 'crypto',
     startingEquity,
-    targetReturnProfile: Number(trader.total_return) || 0,
-    targetWinRate: (Number(trader.win_rate_trades) || 50) / 100,
     riskProfile: Number(trader.risk_score) || 5,
   };
 
@@ -45,17 +43,7 @@ async function syncTraderSimulationState(trader, resetMetricBaseline = false) {
   const payload = {
     trader_id: trader.id,
     seed: `trader-${trader.id}`,
-    config: {
-      ...config,
-      metricBaseline: resetMetricBaseline
-        ? {
-            totalReturn: Number(trader.total_return) || 0,
-            totalTrades: Math.max(0, Math.trunc(Number(trader.total_trades) || 0)),
-            winRate: Math.min(100, Math.max(0, Number(trader.win_rate_trades) || 0)),
-            maxDrawdown: Math.max(0, Number(trader.max_drawdown) || 0),
-          }
-        : existing?.state?.metricBaseline
-    },
+    config,
     state: resetMetricBaseline ? {
       equity: startingEquity,
       peakEquity: startingEquity,

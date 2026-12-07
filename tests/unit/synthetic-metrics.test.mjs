@@ -3,6 +3,8 @@ import { calculateSyntheticMetrics } from '../../api-handlers/synthetic-metrics.
 
 const metrics = calculateSyntheticMetrics({
   startingEquity: 100000,
+  targetReturnProfile: 400,
+  metricBaseline: { totalTrades: 500, winRate: 99, maxDrawdown: 0 },
   trades: [
     { status: 'CLOSED', pnl: 1000 },
     { status: 'CLOSED', pnl: -100 },
@@ -21,6 +23,13 @@ assert.equal(metrics.total_trades, 2);
 assert.equal(metrics.win_rate_trades, 50);
 assert.equal(metrics.max_drawdown, 0.1);
 assert(metrics.volatility > 0);
+
+const intradayDrawdown = calculateSyntheticMetrics({
+  startingEquity: 100000,
+  snapshots: [{ equity: 100000 }, { equity: 100100 }],
+  simulationMaxDrawdownPercent: 2,
+});
+assert.equal(intradayDrawdown.max_drawdown, 2, 'per-tick risk state must be retained when daily snapshots miss a pullback');
 
 const peakAndPullback = calculateSyntheticMetrics({
   startingEquity: 100000,
