@@ -49,6 +49,9 @@ export default function Footer() {
           <Link to="/terms" className="mt-4 block text-xs leading-relaxed text-stone-500 hover:text-amber-200">
             Trading leveraged products involves substantial risk of loss. Past performance is not indicative of future results. Capital is at risk.
           </Link>
+          <p className="mt-3 text-xs leading-relaxed text-stone-500">
+            This website is not affiliated with or endorsed by Prime Markets.
+          </p>
         </div>
       </div>
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-3 border-t border-white/5 px-5 pt-6 text-[11px] uppercase tracking-[0.16em] text-stone-600 md:flex-row lg:px-8">
