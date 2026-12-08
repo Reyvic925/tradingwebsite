@@ -107,13 +107,14 @@ function Counter({ value, prefix = '', suffix = '' }: { value: number; prefix?: 
     return () => cancelAnimationFrame(raf);
   }, [inView, value]);
 
+  const displayedValue = inView ? n : value;
   let formatted: string;
   if (value >= 1_000_000) {
-    formatted = `${prefix}${(n / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}M${suffix}`;
+    formatted = `${prefix}${(displayedValue / 1_000_000).toFixed(value >= 10_000_000 ? 0 : 1)}M${suffix}`;
   } else if (value >= 1000) {
-    formatted = `${prefix}${(n / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}K${suffix}`;
+    formatted = `${prefix}${(displayedValue / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}K${suffix}`;
   } else {
-    formatted = `${prefix}${n.toFixed(2)}${suffix}`;
+    formatted = `${prefix}${displayedValue.toFixed(2)}${suffix}`;
   }
 
   return (
