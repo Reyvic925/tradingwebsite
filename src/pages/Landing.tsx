@@ -291,7 +291,6 @@ export default function Landing() {
 
       <section className="border-b border-white/5 bg-[#07090e] py-8">
         <div className="mx-auto max-w-7xl px-5 lg:px-8">
-          <div className="mb-5 text-center text-[10px] uppercase tracking-[0.32em] text-stone-500">Infrastructure & market partners</div>
           <div className="overflow-hidden">
             <div className="partner-track flex w-max gap-10">
               {partnerLoop.map((p, i) => (
