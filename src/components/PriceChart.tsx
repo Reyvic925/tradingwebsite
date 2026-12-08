@@ -42,20 +42,26 @@ function loadTradingViewScript() {
 export default function PriceChart({ symbol, interval='1d', timezone='UTC' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetId = `tv-${useId().replace(/:/g, '')}`;
-  const [loadError, setLoadError] = useState('');
+  const widgetVersion = useRef(0);
+  const [loadError, setLoadError] = useState<{ symbol: string; message: string } | null>(null);
   const market = getCatalogMarket(symbol);
 
   useEffect(() => {
     if (!market?.tradingview_symbol) return;
+    const container = containerRef.current;
+    if (!container) return;
     let active = true;
     let widget: TradingViewWidget | null = null;
     let notifyTimer = 0;
-    const container = containerRef.current;
+    const host = document.createElement('div');
+    host.id = `${widgetId}-${++widgetVersion.current}`;
+    host.style.width = '100%';
+    host.style.height = '100%';
+    container.appendChild(host);
     void loadTradingViewScript().then(() => {
-      if (!active || !container) return;
+      if (!active) return;
       const tv = tradingViewApi();
       if (!tv) throw new Error('TradingView chart library is unavailable.');
-      container.replaceChildren();
       widget = new tv.widget({
         autosize: true,
         symbol: market.tradingview_symbol,
@@ -72,28 +78,31 @@ export default function PriceChart({ symbol, interval='1d', timezone='UTC' }: Pr
         allow_symbol_change: false,
         withdateranges: true,
         details: false,
-        container_id: widgetId,
+        container_id: host.id,
         studies: [],
         watchlist: [],
         logo: 'none',
       });
-      setLoadError('');
+      setLoadError(null);
       notifyTimer = window.setTimeout(() => {
-        container.querySelector('iframe')?.setAttribute('allowtransparency', 'true');
+        host.querySelector('iframe')?.setAttribute('allowtransparency', 'true');
       }, 300);
     }).catch(error => {
-      if (active) setLoadError(error instanceof Error ? error.message : 'TradingView chart failed to load.');
+      if (active) setLoadError({
+        symbol,
+        message: error instanceof Error ? error.message : 'TradingView chart failed to load.',
+      });
     });
     return () => {
       active = false;
       window.clearTimeout(notifyTimer);
       widget?.remove?.();
-      container?.replaceChildren();
+      host.remove();
     };
-  }, [interval,market,timezone,widgetId]);
+  }, [interval,market,symbol,timezone,widgetId]);
 
   if (!market?.tradingview_symbol) return <div className="flex h-full items-center justify-center text-sm text-stone-500">No verified chart is available for {symbol}.</div>;
-  if (loadError) return <div role="alert" className="flex h-full items-center justify-center text-sm text-stone-500">{loadError}</div>;
+  if (loadError?.symbol === symbol) return <div role="alert" className="flex h-full items-center justify-center text-sm text-stone-500">{loadError.message}</div>;
 
   return <div id={widgetId} ref={containerRef} className="h-full w-full overflow-hidden" />;
 }

@@ -18,6 +18,9 @@ for (const row of audit) {
   }
 }
 assert.equal(getCatalogMarket('AAPL').tradingview_symbol, 'NASDAQ:AAPL');
+for (const symbol of ['MSFT', 'TSLA', 'NVDA', 'AMZN', 'GOOGL', 'META']) {
+  assert.equal(getCatalogMarket(symbol).tradingview_symbol, `NASDAQ:${symbol}`, `${symbol} chart must use its own ticker`);
+}
 assert.equal(getCatalogMarket('KO').tradingview_symbol, 'NYSE:KO', 'NYSE symbols must not default to NASDAQ');
 assert.equal(getCatalogMarket('BTCUSD').tradingview_symbol, 'COINBASE:BTCUSD', 'crypto charts match the pricing venue');
 assert.ok(getCatalogMarket('GC=F').tradingview_symbol.endsWith(':GC1!'), 'Yahoo futures need an explicit continuous-contract mapping');
