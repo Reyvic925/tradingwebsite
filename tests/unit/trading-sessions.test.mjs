@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getInstrument, positionPnl, validQuantity, orderPreview } from '../../shared/trading-instruments.js';
+import { getInstrument, positionPnl, validQuantity, orderPreview, priceFromUsdAmount, usdAmountFromPrice } from '../../shared/trading-instruments.js';
 import { marketSession, dayExpiry, parseZonedExpiry } from '../../shared/trading-sessions.js';
 
 const stock=getInstrument('AAPL'),gold=getInstrument('GC=F'),btc=getInstrument('BTCUSD'),fx=getInstrument('USDJPY');
@@ -33,4 +33,11 @@ assert.equal(validQuantity(.5,gold),false,'fractional futures contracts are inva
 assert.equal(validQuantity(2,gold),true);
 const preview=orderPreview({instrument:stock,price:100,quantity:10,side:'buy',stopLoss:95,takeProfit:110,equity:10000,commissionBps:10,rate:1});
 assert.equal(preview.risk_at_stop,50);assert.equal(preview.reward_to_risk,2);assert.equal(preview.entry_fee,1);
+assert.equal(priceFromUsdAmount({amount:50,entry:100,quantity:10,pointValue:1,tick:stock.tick,side:'buy',kind:'stop'}),95);
+assert.equal(priceFromUsdAmount({amount:100,entry:100,quantity:10,pointValue:1,tick:stock.tick,side:'sell',kind:'take'}),90);
+assert.equal(usdAmountFromPrice({price:95,entry:100,quantity:10,pointValue:1}),50);
+assert.equal(priceFromUsdAmount({amount:50,entry:2000,quantity:2,pointValue:gold.multiplier,tick:gold.tick,side:'buy',kind:'stop'}),1999.8,'round a long stop toward entry to stay within the USD risk amount');
+assert.equal(priceFromUsdAmount({amount:50,entry:2000,quantity:2,pointValue:gold.multiplier,tick:gold.tick,side:'buy',kind:'take'}),2000.3,'round a long target away from entry to meet the USD target');
+assert.equal(priceFromUsdAmount({amount:.01,entry:100,quantity:10,pointValue:1,tick:stock.tick,side:'buy',kind:'stop'}),null,'reject amounts too small to produce a valid tick away from entry');
+assert.equal(priceFromUsdAmount({amount:10,entry:100,quantity:0,pointValue:1,tick:stock.tick,side:'buy',kind:'stop'}),null);
 console.log('TRADING_SESSIONS_TESTS_PASSED');

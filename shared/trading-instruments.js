@@ -55,6 +55,31 @@ export function validPrice(price, instrument) {
   return Math.abs(price / instrument.tick - Math.round(price / instrument.tick)) < 1e-6;
 }
 
+export function usdAmountFromPrice({ price, entry, quantity, pointValue }) {
+  if (![price, entry, quantity, pointValue].every(Number.isFinite) || price <= 0 || entry <= 0 || quantity <= 0 || pointValue <= 0) return null;
+  return Math.abs(price - entry) * quantity * pointValue;
+}
+
+export function priceFromUsdAmount({ amount, entry, quantity, pointValue, tick, side, kind }) {
+  if (![amount, entry, quantity, pointValue, tick].every(Number.isFinite)
+    || amount <= 0 || entry <= 0 || quantity <= 0 || pointValue <= 0 || tick <= 0
+    || !['buy', 'sell'].includes(side) || !['stop', 'take'].includes(kind)) return null;
+  const direction = (side === 'buy' ? 1 : -1) * (kind === 'stop' ? -1 : 1);
+  const rawPrice = entry + direction * amount / (quantity * pointValue);
+  if (rawPrice <= 0) return null;
+
+  const tickCount = rawPrice / tick;
+  const tolerance = Number.EPSILON * Math.max(1, Math.abs(tickCount)) * 8;
+  const roundedTickCount = side === 'buy'
+    ? Math.ceil(tickCount - tolerance)
+    : Math.floor(tickCount + tolerance);
+  const price = Number((roundedTickCount * tick).toPrecision(15));
+  const isValidSide = side === 'buy'
+    ? kind === 'stop' ? price < entry : price > entry
+    : kind === 'stop' ? price > entry : price < entry;
+  return price > 0 && isValidSide ? price : null;
+}
+
 export function positionPnl(position, price, rate = position.quote_to_usd || 1) {
   return (price - Number(position.entry_price)) * Number(position.quantity)
     * Number(position.contract_multiplier || 1) * rate * (position.side === 'long' ? 1 : -1);
