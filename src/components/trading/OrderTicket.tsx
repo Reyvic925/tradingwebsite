@@ -5,7 +5,7 @@ import { formatMoney, formatPrice } from '../../lib/format';
 import type { Quote, Snapshot } from './types';
 
 export type Ticket = {side:'buy'|'sell';type:'market'|'limit'|'stop'|'stop_limit';quantity:string;cash:string;risk:string;sizing:'quantity'|'cash'|'risk';limit:string;stop:string;sl:string;tp:string;protectionMode:'price'|'usd';trailing:string;tif:'DAY'|'GTC'|'GTD';expiry:string;reduceOnly:boolean;positionId:string};
-export const freshTicket:Ticket={side:'buy',type:'market',quantity:'1',cash:'100',risk:'1',sizing:'quantity',limit:'',stop:'',sl:'',tp:'',protectionMode:'price',trailing:'',tif:'DAY',expiry:'',reduceOnly:false,positionId:''};
+export const freshTicket:Ticket={side:'buy',type:'market',quantity:'1',cash:'100',risk:'1',sizing:'quantity',limit:'',stop:'',sl:'',tp:'',protectionMode:'usd',trailing:'',tif:'DAY',expiry:'',reduceOnly:false,positionId:''};
 export function ticketCalculation(ticket:Ticket,quote:Quote|null,snapshot:Snapshot|null) {
   if(!quote)return {quantity:0,entry:0,preview:null,stopLoss:0,takeProfit:0,bracketError:null};
   const entry=['limit','stop_limit'].includes(ticket.type)?Number(ticket.limit):ticket.type==='stop'?Number(ticket.stop):quote.price;
@@ -28,9 +28,22 @@ export function ticketCalculation(ticket:Ticket,quote:Quote|null,snapshot:Snapsh
   const convertedStopLoss=convertBracket(ticket.sl,'stop'),convertedTakeProfit=convertBracket(ticket.tp,'take');
   const stopLoss=convertedStopLoss??0,takeProfit=convertedTakeProfit??0;
   const invalidAmount=(value:string)=>ticket.protectionMode==='usd'&&Boolean(value)&&(!Number.isFinite(Number(value))||Number(value)<=0);
+  const invalidPrice=(value:string,kind:'stop'|'take')=>{
+    if(ticket.protectionMode!=='price'||!value)return false;
+    const price=Number(value);
+    if(!Number.isFinite(price)||price<=0)return true;
+    return kind==='stop'
+      ?ticket.side==='buy'?price>=entry:price<=entry
+      :ticket.side==='buy'?price<=entry:price>=entry;
+  };
   const bracketError=ticket.protectionMode==='usd'&&(invalidAmount(ticket.sl)||invalidAmount(ticket.tp)
     ||Boolean(ticket.sl)&&convertedStopLoss===null||Boolean(ticket.tp)&&convertedTakeProfit===null)
-    ?'Enter a positive USD amount and a valid order size to calculate the trigger price.':null;
+    ?'Enter a positive USD amount and a valid order size to calculate the trigger price.'
+    :invalidPrice(ticket.sl,'stop')
+      ?'Stop-loss price is on the wrong side of entry. Select USD amount if you meant a cash risk amount.'
+      :invalidPrice(ticket.tp,'take')
+        ?'Take-profit price is on the wrong side of entry. Select USD amount if you meant a cash target.'
+        :null;
   const preview=Number.isFinite(quantity)&&quantity>0&&entry>0&&unitValue>0?orderPreview({instrument:spec,price:entry,quantity,side:ticket.side,stopLoss,takeProfit,
     rate:quote.quote_to_usd,equity:Number(snapshot?.account.equity||0),commissionBps:Number(snapshot?.preferences.commission_bps||0)}):null;
   return {quantity,entry,preview,stopLoss,takeProfit,bracketError};

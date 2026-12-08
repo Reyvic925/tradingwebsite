@@ -4,7 +4,7 @@ import AppShell from '../AppShell';
 import PriceChart from '../PriceChart';
 import { apiGet, apiList, apiSend } from '../../lib/api';
 import { formatMoney, formatPrice, formatPct } from '../../lib/format';
-import { getInstrument } from '../../../shared/trading-instruments.js';
+import { getInstrument, priceFromUsdAmount, usdAmountFromPrice } from '../../../shared/trading-instruments.js';
 import { marketSession } from '../../../shared/trading-sessions.js';
 import { useCryptoStream, useTerminal } from './useTerminal';
 import MarketBrowser from './MarketBrowser';
@@ -20,6 +20,13 @@ type Review={title:string;description:string;run:()=>Promise<void>};
 function age(time?:string|null,now=Date.now()) {if(!time)return 'Time unavailable';const seconds=Math.max(0,Math.floor((now-Date.parse(time))/1000));return seconds<60?`${seconds}s old`:seconds<3600?`${Math.floor(seconds/60)}m old`:`${Math.floor(seconds/3600)}h old`;}
 function clock(time:number,zone:string) {try{return new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(time);}catch{return '—';}}
 function countdown(time:string|null|undefined,now:number) {if(!time)return '—';const total=Math.max(0,Math.floor((Date.parse(time)-now)/1000)),days=Math.floor(total/86400),hours=Math.floor(total/3600)%24,minutes=Math.floor(total/60)%60,seconds=total%60;return `${days?`${days}d `:''}${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;}
+function positionProtectionAmount(position:TerminalPosition,price:number|null) {
+  if(price===null)return '';
+  const rate=position.valuation_version>=2?Number(position.quote_to_usd):1;
+  const amount=usdAmountFromPrice({price,entry:Number(position.entry_price),quantity:Number(position.quantity),
+    pointValue:Number(position.contract_multiplier)*rate});
+  return amount===null?'':amount.toFixed(2);
+}
 
 export default function TradingTerminal() {
   const {symbol}=useParams(),navigate=useNavigate();
@@ -145,9 +152,51 @@ export default function TradingTerminal() {
 }
 
 function PositionRow({position:p,now,busy,onClose,onRisk,onSelect}:{position:TerminalPosition;now:number;busy:boolean;onClose:(quantity:number)=>void;onRisk:(body:unknown)=>void;onSelect:()=>void}) {
-  const [quantity,setQuantity]=useState(''),[sl,setSl]=useState(String(p.stop_loss??'')),[tp,setTp]=useState(String(p.take_profit??'')),[trail,setTrail]=useState(String(p.trailing_percent??'')),[dirty,setDirty]=useState(false);
-  useEffect(()=>{if(!dirty){setSl(String(p.stop_loss??''));setTp(String(p.take_profit??''));setTrail(String(p.trailing_percent??''));}},[p.stop_loss,p.take_profit,p.trailing_percent,dirty]);
-  return <tr><td><button type="button" onClick={onSelect} className="font-mono text-amber-100">{p.symbol}</button><div className={`text-[9px] ${p.side==='long'?'text-emerald-300':'text-rose-300'}`}>{p.side} · #{p.id}{p.valuation_version===1?' · legacy units':''}</div></td><td className="font-mono">{p.quantity} / {p.initial_quantity}<div className="text-[9px] text-stone-500">@ {formatPrice(p.entry_price)} · {p.contract_multiplier}×</div></td><td className="font-mono">{formatPrice(p.current_price)} {p.quote_currency}<div className={`text-[9px] ${p.quote_stale?'text-amber-200':'text-stone-500'}`} title={p.price_source||''}>{age(p.quote_updated_at,now)}{p.quote_stale?' · stale':''}</div></td><td className={`font-mono ${Number(p.unrealized_pnl)>=0?'text-emerald-300':'text-rose-300'}`}>{formatMoney(Number(p.unrealized_pnl||0))}<div className="text-[9px] text-stone-500">fees {formatMoney(p.fees_paid||0)}</div></td><td><div className="flex gap-1">{[['SL',sl,setSl],['TP',tp,setTp],['Trail %',trail,setTrail]].map(([label,value,setter])=><input key={String(label)} aria-label={`${p.symbol} ${label}`} placeholder={String(label)} value={String(value)} type="number" step="any" className="terminal-input w-16 !px-1 !py-1 !text-[10px]" onChange={e=>{setDirty(true);(setter as (v:string)=>void)(e.target.value);}}/>)}</div><button type="button" className="mt-1 text-[9px] text-amber-200" disabled={busy||!dirty} onClick={()=>{onRisk({id:p.id,stop_loss:sl||null,take_profit:tp||null,trailing_percent:trail||null,version:p.version});setDirty(false);}}>Save protection</button></td><td><div className="flex gap-1"><input aria-label={`Close quantity ${p.symbol}`} type="number" min="0" max={p.quantity} step="any" placeholder={String(p.quantity)} className="terminal-input w-16 !px-1 !py-1 !text-[10px]" value={quantity} onChange={e=>setQuantity(e.target.value)}/><button type="button" disabled={busy||Number(quantity||p.quantity)<=0} onClick={()=>onClose(Number(quantity||p.quantity))} className="text-[10px] text-rose-300">Close</button></div><div className="mt-1 flex gap-2 text-[9px] text-stone-500">{[.25,.5,1].map(fraction=><button key={fraction} type="button" onClick={()=>{const step=getInstrument(p.symbol)?.quantity_step||.00000001;setQuantity(String(Number((Math.floor(p.quantity*fraction/step)*step).toFixed(8))));}}>{fraction*100}%</button>)}</div></td></tr>;
+  const side=p.side==='long'?'buy':'sell';
+  const pointValue=Number(p.contract_multiplier)*(p.valuation_version>=2?Number(p.quote_to_usd):1);
+  const [quantity,setQuantity]=useState(''),[protectionMode,setProtectionMode]=useState<'price'|'usd'>('usd');
+  const [draft,setDraft]=useState<{sl:string;tp:string;trail:string}|null>(null);
+  const [dirty,setDirty]=useState(false),[riskError,setRiskError]=useState('');
+  const sl=draft?.sl??(protectionMode==='usd'?positionProtectionAmount(p,p.stop_loss):String(p.stop_loss??''));
+  const tp=draft?.tp??(protectionMode==='usd'?positionProtectionAmount(p,p.take_profit):String(p.take_profit??''));
+  const trail=draft?.trail??String(p.trailing_percent??'');
+  const resolveProtection=(value:string,kind:'stop'|'take'):number|null=>{
+    if(!value)return null;
+    if(protectionMode==='price')return Number(value);
+    return priceFromUsdAmount({amount:Number(value),entry:Number(p.entry_price),quantity:Number(p.quantity),
+      pointValue,tick:getInstrument(p.symbol)?.tick||0,side,kind});
+  };
+  const stopLossPrice=resolveProtection(sl,'stop'),takeProfitPrice=resolveProtection(tp,'take');
+  const changeProtectionMode=(mode:'price'|'usd')=>{
+    if(mode===protectionMode)return;
+    const convert=(value:string,kind:'stop'|'take')=>{
+      if(!value)return '';
+      if(mode==='usd')return positionProtectionAmount(p,Number(value));
+      const price=priceFromUsdAmount({amount:Number(value),entry:Number(p.entry_price),quantity:Number(p.quantity),
+        pointValue,tick:getInstrument(p.symbol)?.tick||0,side,kind});
+      return price===null?'':String(price);
+    };
+    if(draft)setDraft({...draft,sl:convert(sl,'stop'),tp:convert(tp,'take')});
+    setProtectionMode(mode);setRiskError('');
+  };
+  const saveProtection=()=>{
+    if(sl&&(stopLossPrice===null||!Number.isFinite(stopLossPrice)||stopLossPrice<=0)
+      ||tp&&(takeProfitPrice===null||!Number.isFinite(takeProfitPrice)||takeProfitPrice<=0)) {
+      setRiskError('Enter a valid positive amount and order size to calculate the trigger price.');
+      return;
+    }
+    if(stopLossPrice!==null&&(side==='buy'?stopLossPrice>=p.current_price:stopLossPrice<=p.current_price)) {
+      setRiskError('Stop-loss trigger must be on the loss side of the current price.');
+      return;
+    }
+    if(takeProfitPrice!==null&&(side==='buy'?takeProfitPrice<=p.current_price:takeProfitPrice>=p.current_price)) {
+      setRiskError('Take-profit trigger must be on the profit side of the current price. Check the USD/Price mode.');
+      return;
+    }
+    onRisk({id:p.id,stop_loss:stopLossPrice,take_profit:takeProfitPrice,trailing_percent:trail||null,version:p.version});
+    setDraft(null);setDirty(false);setRiskError('');
+  };
+  return <tr><td><button type="button" onClick={onSelect} className="font-mono text-amber-100">{p.symbol}</button><div className={`text-[9px] ${p.side==='long'?'text-emerald-300':'text-rose-300'}`}>{p.side} · #{p.id}{p.valuation_version===1?' · legacy units':''}</div></td><td className="font-mono">{p.quantity} / {p.initial_quantity}<div className="text-[9px] text-stone-500">@ {formatPrice(p.entry_price)} · {p.contract_multiplier}×</div></td><td className="font-mono">{formatPrice(p.current_price)} {p.quote_currency}<div className={`text-[9px] ${p.quote_stale?'text-amber-200':'text-stone-500'}`} title={p.price_source||''}>{age(p.quote_updated_at,now)}{p.quote_stale?' · stale':''}</div></td><td className={`font-mono ${Number(p.unrealized_pnl)>=0?'text-emerald-300':'text-rose-300'}`}>{formatMoney(Number(p.unrealized_pnl||0))}<div className="text-[9px] text-stone-500">fees {formatMoney(p.fees_paid||0)}</div></td><td><div role="group" aria-label={`${p.symbol} protection amount mode`} className="mb-1 flex gap-1"><button type="button" aria-pressed={protectionMode==='usd'} onClick={()=>changeProtectionMode('usd')} className={`rounded px-1 text-[9px] ${protectionMode==='usd'?'bg-white/10 text-white':'text-stone-500'}`}>USD</button><button type="button" aria-pressed={protectionMode==='price'} onClick={()=>changeProtectionMode('price')} className={`rounded px-1 text-[9px] ${protectionMode==='price'?'bg-white/10 text-white':'text-stone-500'}`}>Price</button></div><div className="flex gap-1"><input aria-label={`${p.symbol} SL ${protectionMode}`} placeholder={protectionMode==='usd'?'SL $':'SL price'} value={sl} type="number" min={protectionMode==='usd'?'0.01':'0'} step={protectionMode==='usd'?'0.01':getInstrument(p.symbol)?.tick||'any'} className="terminal-input w-16 !px-1 !py-1 !text-[10px]" onChange={e=>{setDirty(true);setRiskError('');setDraft({sl:e.target.value,tp,trail});}}/><input aria-label={`${p.symbol} TP ${protectionMode}`} placeholder={protectionMode==='usd'?'TP $':'TP price'} value={tp} type="number" min={protectionMode==='usd'?'0.01':'0'} step={protectionMode==='usd'?'0.01':getInstrument(p.symbol)?.tick||'any'} className="terminal-input w-16 !px-1 !py-1 !text-[10px]" onChange={e=>{setDirty(true);setRiskError('');setDraft({sl,tp:e.target.value,trail});}}/><input aria-label={`${p.symbol} Trail %`} placeholder="Trail %" value={trail} type="number" step="any" className="terminal-input w-16 !px-1 !py-1 !text-[10px]" onChange={e=>{setDirty(true);setRiskError('');setDraft({sl,tp,trail:e.target.value});}}/></div><div className="mt-1 flex justify-between gap-2 text-[8px] text-stone-500"><span>SL {stopLossPrice!==null&&Number.isFinite(stopLossPrice)?`${formatPrice(stopLossPrice)} ${p.quote_currency}`:'—'}</span><span>TP {takeProfitPrice!==null&&Number.isFinite(takeProfitPrice)?`${formatPrice(takeProfitPrice)} ${p.quote_currency}`:'—'}</span></div>{riskError&&<div role="alert" className="mt-1 max-w-48 text-[9px] text-rose-300">{riskError}</div>}<button type="button" className="mt-1 text-[9px] text-amber-200" disabled={busy||!dirty} onClick={saveProtection}>Save protection</button></td><td><div className="flex gap-1"><input aria-label={`Close quantity ${p.symbol}`} type="number" min="0" max={p.quantity} step="any" placeholder={String(p.quantity)} className="terminal-input w-16 !px-1 !py-1 !text-[10px]" value={quantity} onChange={e=>setQuantity(e.target.value)}/><button type="button" disabled={busy||Number(quantity||p.quantity)<=0} onClick={()=>onClose(Number(quantity||p.quantity))} className="text-[10px] text-rose-300">Close</button></div><div className="mt-1 flex gap-2 text-[9px] text-stone-500">{[.25,.5,1].map(fraction=><button key={fraction} type="button" onClick={()=>{const step=getInstrument(p.symbol)?.quantity_step||.00000001;setQuantity(String(Number((Math.floor(p.quantity*fraction/step)*step).toFixed(8))));}}>{fraction*100}%</button>)}</div></td></tr>;
 }
 
 function OrderRow({order:o,now,zone,busy,onCancel,onAmend}:{order:TerminalOrder;now:number;zone:string;busy:boolean;onCancel:()=>void;onAmend:(body:unknown)=>void}) {
