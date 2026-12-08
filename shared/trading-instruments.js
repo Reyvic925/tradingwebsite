@@ -23,7 +23,7 @@ export function getInstrument(symbol) {
   if (market.asset_class === 'crypto') { unit = 'coins'; tick = Number(market.quote_increment)||.00000001; quantityStep = Number(market.quantity_increment)||.00000001; session = 'crypto'; }
   else if (market.asset_class === 'forex') { unit = 'base currency units'; tick = symbol.endsWith('JPY') ? .001 : .00001; quantityStep = 1; session = 'fx'; }
   else if (/^X(AU|AG|PT|PD)USD$/.test(symbol)) { unit = 'troy ounces'; quantityStep = .01; session = 'fx'; }
-  else if (symbol.endsWith('=F')) {
+  else if (market.asset_class === 'futures') {
     const contract = CONTRACTS[root];
     multiplier = contract?.[0] || 0; tick = contract?.[1] || .01; quantityStep = 1; unit = 'contracts';
     session = GLOBEX.has(root) ? 'globex' : 'unverified';

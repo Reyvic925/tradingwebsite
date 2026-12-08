@@ -3741,7 +3741,7 @@ export const VERIFIED_MARKETS = [
   {
     "symbol": "CL",
     "name": "Crude Oil Dec 26",
-    "asset_class": "stock",
+    "asset_class": "futures",
     "provider": "Yahoo Finance",
     "provider_symbol": "CL=F",
     "tradingview_symbol": "NYMEX:CL1!",

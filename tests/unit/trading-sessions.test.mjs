@@ -3,6 +3,8 @@ import { getInstrument, positionPnl, validQuantity, orderPreview, priceFromUsdAm
 import { marketSession, dayExpiry, parseZonedExpiry } from '../../shared/trading-sessions.js';
 
 const stock=getInstrument('AAPL'),gold=getInstrument('GC=F'),btc=getInstrument('BTCUSD'),fx=getInstrument('USDJPY');
+assert.equal(getInstrument('CL').supported,true,'crude oil root symbol uses verified futures specifications');
+assert.equal(getInstrument('CL').multiplier,1000);
 assert.equal(marketSession(stock,new Date('2026-11-12T14:29:59Z')).open,false);
 assert.equal(marketSession(stock,new Date('2026-11-12T14:30:00Z')).open,true);
 assert.equal(marketSession(stock,new Date('2026-11-12T21:00:00Z')).open,false);
