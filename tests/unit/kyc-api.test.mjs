@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import userKycHandler from '../../api-handlers/user-kyc.js';
 import { handleKycRequest } from '../../worker/kyc-api.js';
 
 const sessionId = async (token) => {
@@ -174,6 +175,30 @@ const bodyRequest = (path, token, body) => request(path, token, {
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
 });
+
+const legacyResponse = {
+  headers: {},
+  statusCode: null,
+  body: null,
+  setHeader(name, value) { this.headers[name] = value; },
+  status(code) { this.statusCode = code; return this; },
+  json(body) { this.body = body; return this; },
+  end() { return this; },
+};
+await userKycHandler({
+  method: 'POST',
+  headers: { authorization: 'Bearer local-demo-token' },
+  body: {
+    personal_data: {
+      first_name: 'Alex', last_name: 'Taylor', dob: '1990-02-03', nationality: 'US', country: 'US',
+      address: { street: '1 Main Street', city: 'Boston', country: 'US' },
+      document: { type: 'national_id', number: 'N123456', expiry_date: null, no_expiry: true },
+    },
+    documents: [],
+  },
+}, legacyResponse);
+assert.equal(legacyResponse.statusCode, 400);
+assert.equal(legacyResponse.body.error, 'Document images are required', 'no-expiry selection must pass document-expiry validation');
 
 const imageData = `data:image/png;base64,${Buffer.from('private-identity-image').toString('base64')}`;
 const upload = await handleKycRequest(bodyRequest('/api/kyc-upload', 'user-one', {

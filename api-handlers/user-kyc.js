@@ -10,7 +10,7 @@ import { insertKycSubmission } from './admin-helpers.js';
 // {
 //   first_name, last_name, dob (YYYY-MM-DD, 18+), nationality, country, gender?,
 //   address: { street, city, state?, postal_code?, country },
-//   document: { type: passport|national_id|drivers_license, number, expiry_date (YYYY-MM-DD, future) }
+//   document: { type: passport|national_id|drivers_license, number, expiry_date (YYYY-MM-DD, future)?, no_expiry? }
 // }
 // documents shape: [{ kind: 'document_front'|'document_back', file_id, name? }]
 // where file_id refers to a row the user previously uploaded via /api/kyc-upload.
@@ -68,13 +68,20 @@ export default async function handler(req, res) {
       const docType = String(document.type || '').trim();
       const docNumber = String(document.number || '').trim();
       const docExpiry = String(document.expiry_date || '').trim();
+      const noExpiry = document.no_expiry === true;
       if (!DOCUMENT_TYPES.includes(docType)) {
         return res.status(400).json({ error: `Document type must be one of: ${DOCUMENT_TYPES.join(', ')}` });
       }
       if (!docNumber) return res.status(400).json({ error: 'Document number is required' });
-      const expiry = new Date(docExpiry);
-      if (!docExpiry || Number.isNaN(expiry.getTime())) return res.status(400).json({ error: 'A valid document expiry date is required' });
-      if (expiry.getTime() <= Date.now()) return res.status(400).json({ error: 'Document has expired — provide a document with a future expiry date' });
+      if (!noExpiry) {
+        const expiry = new Date(docExpiry);
+        if (!docExpiry || Number.isNaN(expiry.getTime())) {
+          return res.status(400).json({ error: 'Enter a valid future expiry date or mark that the document has no expiry date' });
+        }
+        if (expiry.getTime() <= Date.now()) {
+          return res.status(400).json({ error: 'Document has expired — provide a document with a future expiry date' });
+        }
+      }
 
       // --- Uploaded document files ---
       if (!Array.isArray(documents) || !documents.length) {
@@ -135,7 +142,7 @@ export default async function handler(req, res) {
         country,
         gender: gender || null,
         address: { street, city, state: addrState || null, postal_code: postal_code || null, country: addressCountry },
-        document: { type: docType, number: docNumber, expiry_date: docExpiry },
+        document: { type: docType, number: docNumber, expiry_date: noExpiry ? null : docExpiry, no_expiry: noExpiry },
       };
       const docRefs = documents.map((d) => ({ kind: d.kind, file_id: d.file_id, name: d.name || null }));
 
