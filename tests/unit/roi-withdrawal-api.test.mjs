@@ -203,6 +203,7 @@ const created = await handleRoiWithdrawalRequest(post('/api/withdrawal-request',
 }), env);
 assert.equal(created.status, 201);
 const firstWithdrawal = await created.json();
+assert.match(firstWithdrawal.operation_id, /^[a-f0-9]{64}$/);
 assert.equal(db.profiles.get('user-1').locked_balance, 20);
 assert.equal(db.investments.get(55).roi_withdrawal_pending, 1);
 

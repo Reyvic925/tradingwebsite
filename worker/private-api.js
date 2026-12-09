@@ -3,6 +3,7 @@ import { isSelectableMarket, isTradableMarket } from '../shared/market-catalog.j
 import { getAuthenticatedUser } from './auth.js';
 import { sendUserEmail } from './email.js';
 import { getBotPlanLimits } from '../api-handlers/plan-data.js';
+import { opaqueReference } from './reference.js';
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -150,6 +151,7 @@ async function createInvestment(request, env, userId) {
   const startDateIso = now.toISOString();
   const endDateIso = endDate.toISOString();
   const operationId = crypto.randomUUID();
+  const transactionReference = opaqueReference();
   const name = normalizeBotPlanName(isTier ? tierId : planId, product.name);
   const dailyRate = isTier ? null : Number(product.daily_rate || 0);
   const description = isTier
@@ -175,9 +177,9 @@ async function createInvestment(request, env, userId) {
     `).bind(operationId),
     db.prepare(`
       INSERT INTO transactions (user_id, type, amount, currency, method, status, reference)
-      SELECT user_id, 'investment', amount, 'USD', 'wallet', 'completed', 'INV-' || id
+      SELECT user_id, 'investment', amount, 'USD', 'wallet', 'completed', ?
       FROM investments WHERE operation_id = ?
-    `).bind(operationId),
+    `).bind(transactionReference, operationId),
     db.prepare(`
       INSERT INTO investment_transactions (investment_id, user_id, type, amount, description)
       SELECT id, user_id, 'deposit', amount, ? FROM investments WHERE operation_id = ?

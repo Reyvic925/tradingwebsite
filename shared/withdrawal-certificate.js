@@ -34,7 +34,7 @@ export function withdrawalCertificateSvg(record, includeName = false) {
   <g font-family="Arial, sans-serif" fill="#17232c">
   <rect x="145" y="135" width="61" height="61" rx="2" fill="#17232c"/><path d="M156 177l12-15 12 10 15-22m-12 0h12v12" fill="none" stroke="#d2b574" stroke-width="3"/>
   ${text(229,161,27,'THE PRIME MARKETS','letter-spacing="3"')}${text(230,188,12,'PRIVATE CLIENT RECORD','letter-spacing="4" fill="#88713e"')}
-  ${text(1650,156,12,'CERTIFICATE REFERENCE','text-anchor="end" fill="#88713e" letter-spacing="2"')}${text(1650,185,19,record.certificate_number,'text-anchor="end" font-family="monospace"')}
+  ${text(1650,156,12,'CERTIFICATE REFERENCE','text-anchor="end" fill="#88713e" letter-spacing="2"')}${text(1650,185,String(record.certificate_number).length>32?10:19,record.certificate_number,'text-anchor="end" font-family="monospace"')}
   <line x1="145" y1="232" x2="1655" y2="232" stroke="#b59960" stroke-opacity=".5"/>
   ${label(145,300,'ACCOUNT SERVICES / WITHDRAWALS')}
   ${text(140,398,78,'Withdrawal Certificate','font-family="Georgia, serif"')}

@@ -6,7 +6,7 @@ import OverviewCloseDialog from '../components/trading/OverviewCloseDialog';
 import { getInstrument } from '../../shared/trading-instruments.js';
 import { marketSession } from '../../shared/trading-sessions.js';
 import { apiGet, apiList, asList } from '../lib/api';
-import { formatMoney, formatPct, formatPrice } from '../lib/format';
+import { formatMoney, formatPct, formatPrice, formatReference } from '../lib/format';
 import { startVisibleInterval } from '../lib/visible-interval';
 import type { TerminalPosition } from '../components/trading/types';
 import { useTerminal } from '../components/trading/useTerminal';
@@ -190,7 +190,7 @@ export default function Dashboard() {
             <div key={t.id} className="flex items-center justify-between px-5 py-3 text-sm">
               <div>
                 <div className="capitalize">{t.type}</div>
-                <div className="text-[11px] text-stone-500">{t.reference} · {t.method} · {t.currency || 'USD'}</div>
+                <div className="text-[11px] text-stone-500" title={t.reference}>{formatReference(t.reference)} · {t.method} · {t.currency || 'USD'}</div>
               </div>
               <div className={`font-mono ${t.type === 'withdrawal' ? 'text-rose-300' : 'text-emerald-300'}`}>
                 {t.type === 'withdrawal' ? '−' : '+'}{formatMoney(Number(t.amount))} {t.currency || 'USD'}

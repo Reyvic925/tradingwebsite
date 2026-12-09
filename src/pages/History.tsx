@@ -3,7 +3,7 @@ import AppShell from '../components/AppShell';
 import WithdrawalCertificates from '../components/WithdrawalCertificates';
 import OrderDetailModal from '../components/OrderDetailModal';
 import { apiList, asList } from '../lib/api';
-import { formatMoney, formatPrice, timeAgo } from '../lib/format';
+import { formatMoney, formatPrice, formatReference, timeAgo } from '../lib/format';
 import type { Order, Position, Txn } from '../types';
 
 function recordedTime(value?: string) {
@@ -73,7 +73,7 @@ export default function History() {
                   <td className="px-5 py-3 capitalize">{t.type.replace('_', ' ')}</td>
                   <td className="px-3 py-3 font-mono">{formatMoney(Number(t.amount))}</td>
                   <td className="px-3 py-3 text-stone-400">{t.method}</td>
-                  <td className="px-3 py-3 font-mono text-xs text-stone-500">{t.reference}</td>
+                  <td className="px-3 py-3 font-mono text-xs text-stone-500" title={t.reference}>{formatReference(t.reference)}</td>
                   <td className="px-5 py-3 text-stone-500">{t.created_at ? timeAgo(t.created_at) : '—'}</td>
                 </tr>
               ))}

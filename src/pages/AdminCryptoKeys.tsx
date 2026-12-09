@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react';
 import { Copy } from 'lucide-react';
 import AdminShell from '../components/AdminShell';
 import { authHeaders } from '../lib/api';
+import { formatOpaqueId } from '../lib/format';
 
 async function readJsonOrText(res: Response) {
   const text = await res.text();
@@ -168,7 +169,7 @@ export default function AdminCryptoKeys() {
       {modal ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-md border border-white/10 bg-[#0a0f17] p-5">
-            <h3 className="font-display text-2xl">Decrypted keys for address #{modal.id}</h3>
+            <h3 className="font-display text-2xl">Decrypted keys for address {formatOpaqueId(modal.id)}</h3>
             <p className="mt-3 rounded-sm border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-200">
               Warning: Private keys and mnemonics are highly sensitive. Only copy/store them in a secure environment. This action is audited.
             </p>

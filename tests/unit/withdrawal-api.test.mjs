@@ -149,6 +149,7 @@ const created = await handleWithdrawalRequest(request('/api/user/withdraw/crypto
 assert.equal(created.status, 201);
 const createdBody = await created.json();
 assert.equal(createdBody.tx.external_address, 'T-test-destination');
+assert.match(createdBody.tx.reference, /^[a-f0-9]{64}$/);
 assert.equal(db.wallet.available, 45);
 assert.equal(db.ledger.length, 1);
 
@@ -179,6 +180,8 @@ const secondCreated = await handleWithdrawalRequest(request('/api/user/withdraw/
 }), env);
 assert.equal(secondCreated.status, 201);
 const secondBody = await secondCreated.json();
+assert.match(secondBody.tx.reference, /^[a-f0-9]{64}$/);
+assert.notEqual(secondBody.tx.reference, createdBody.tx.reference);
 assert.equal(db.wallet.available, 70);
 
 const approved = await handleWithdrawalRequest(request('/api/admin/withdrawals', 'admin-token', {

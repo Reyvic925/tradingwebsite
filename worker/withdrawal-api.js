@@ -1,6 +1,7 @@
 import { getAuthenticatedUser } from './auth.js';
 import { getD1Admin } from './admin-auth.js';
 import { notifyUser } from './notifications.js';
+import { opaqueReference } from './reference.js';
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -37,7 +38,7 @@ async function createWithdrawal(request, env, user) {
     return json({ error: 'KYC verification is required before withdrawing.' }, 403);
   }
 
-  const reference = `WDR-${crypto.randomUUID()}`;
+  const reference = opaqueReference();
   const results = await env.DB.batch([
     env.DB.prepare(`
       UPDATE wallets SET available = available - ?

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import PositionChart from './PositionChart';
-import { formatMoney, formatPrice, timeAgo } from '../lib/format';
+import { formatMoney, formatOpaqueId, formatPrice, formatReference, timeAgo } from '../lib/format';
 
 type Order = any;
 
@@ -54,7 +54,7 @@ export default function OrderDetailModal({ orderId, onClose, onUpdated }: { orde
       <div className="pointer-events-auto w-full max-w-3xl bg-[#0b0b0b] rounded-t-lg md:rounded-lg p-4 m-4 md:m-0">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="text-xs text-stone-400">Order #{orderId}</div>
+            <div className="text-xs text-stone-400" title={order?.client_order_id || formatOpaqueId(orderId)}>Order {order?.client_order_id ? formatReference(order.client_order_id) : formatOpaqueId(orderId)}</div>
             <h2 className="font-display text-2xl">{order?.symbol || '—'} <span className="text-sm text-stone-400">{order?.side?.toUpperCase()}</span></h2>
             <div className="mt-1 text-sm text-stone-400">{order?.type} · {order?.status}</div>
           </div>

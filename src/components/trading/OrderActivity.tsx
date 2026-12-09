@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '../../lib/api';
-import { formatMoney, formatPrice } from '../../lib/format';
+import { formatMoney, formatOpaqueId, formatPrice, formatReference } from '../../lib/format';
 import type { TerminalOrder } from './types';
 export default function OrderActivity({ orders, timezone }: { orders: TerminalOrder[]; timezone: string }) {
   const [history, setHistory] = useState<TerminalOrder[]>([]);
@@ -72,11 +72,12 @@ export default function OrderActivity({ orders, timezone }: { orders: TerminalOr
                 : null;
               const realizedPnl = order.realized_pnl == null ? null : Number(order.realized_pnl);
               const hasRealizedPnl = realizedPnl !== null && Number.isFinite(realizedPnl);
+              const orderReference = order.client_order_id || formatOpaqueId(order.id);
 
               return (
                 <tr key={order.id}>
-                  <td className="font-mono">
-                    #{order.id} {order.symbol}
+                  <td className="font-mono" title={orderReference}>
+                    {formatReference(orderReference)} {order.symbol}
                     <div className="text-[9px] text-stone-500">{order.side} {order.quantity} · {order.type} · {order.time_in_force}</div>
                   </td>
                   <td>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import AdminShell from '../../components/AdminShell';
 import { authHeaders } from '../../lib/api';
+import { formatOpaqueId } from '../../lib/format';
 
 async function readJsonOrText(res: Response) {
   const text = await res.text();
@@ -130,7 +131,7 @@ export default function ROIApprovals() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-medium text-stone-200">{item.investment?.plan_name || 'Bot deployment'}</div>
-                    <div className="text-[10px] text-stone-400">#{item.investment_id || item.investment?.id || '—'}</div>
+                    <div className="text-[10px] text-stone-400">{item.investment_id != null ? formatOpaqueId(item.investment_id) : item.investment?.id != null ? formatOpaqueId(item.investment.id) : 'Unavailable'}</div>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-semibold text-amber-200">{Number(item.amount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>

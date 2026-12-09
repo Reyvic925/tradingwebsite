@@ -1,6 +1,7 @@
 import { getAuthenticatedUser } from './auth.js';
 import { getD1Admin } from './admin-auth.js';
 import { sendUserEmail } from './email.js';
+import { opaqueReference } from './reference.js';
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -44,7 +45,7 @@ async function createWithdrawal(request, env, user) {
     .bind(user.id).first();
   if (profile?.kyc_status !== 'verified') return json({ error: 'KYC verification is required before withdrawing.' }, 403);
 
-  const operationId = crypto.randomUUID();
+  const operationId = opaqueReference();
   if (type === 'regular') {
     const results = await env.DB.batch([
       env.DB.prepare(`

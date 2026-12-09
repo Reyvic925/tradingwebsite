@@ -3,7 +3,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import AppShell from '../components/AppShell';
 import WithdrawalCertificates from '../components/WithdrawalCertificates';
 import { apiGet, apiList, apiSend, asList } from '../lib/api';
-import { formatMoney } from '../lib/format';
+import { formatMoney, formatOpaqueId, formatReference } from '../lib/format';
 import type { Txn, Wallet as WalletT, Profile as ProfileT } from '../types';
 
 // Fallback - will be replaced by config from API
@@ -283,7 +283,7 @@ export default function Wallet() {
                        <div key={deposit.id} className={`flex items-center justify-between rounded-sm border p-2 ${isPending ? 'border-amber-400/30 bg-amber-400/5' : 'border-white/5'}`}>
                          <div>
                            <div className="text-sm flex items-center gap-2">
-                             #{deposit.id} · {deposit.network}
+                             {formatOpaqueId(deposit.id)} · {deposit.network}
                              <span className={`text-[10px] uppercase tracking-widest ${isPending ? 'text-amber-400' : 'text-stone-400'}`}>{deposit.status}</span>
                            </div>
                            <div className="max-w-[220px] truncate font-mono text-xs text-stone-500">{deposit.tx_hash}</div>
@@ -415,7 +415,7 @@ export default function Wallet() {
               <div key={t.id} className="flex items-center justify-between px-5 py-3 text-sm">
                 <div>
                   <div className="capitalize">{t.type} · {t.method || t.currency}</div>
-                  <div className="text-[11px] text-stone-500">{t.reference}</div>
+                  <div className="text-[11px] text-stone-500" title={t.reference}>{formatReference(t.reference)}</div>
                 </div>
                 <div className={`font-mono ${t.type === 'deposit' ? 'text-emerald-400' : 'text-rose-300'}`}>
                   {t.type === 'deposit' ? '+' : '−'}{formatMoney(Number(t.amount))}

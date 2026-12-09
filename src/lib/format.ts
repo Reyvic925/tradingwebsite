@@ -33,6 +33,24 @@ export function formatPrice(n: number): string {
   return n.toFixed(n>0?Math.min(12,Math.max(6,-Math.floor(Math.log10(n))+3)):6);
 }
 
+export function formatReference(reference?: string | null): string {
+  const value = String(reference || '').trim();
+  if (!value) return 'Unavailable';
+  if (value.length <= 24) return value;
+  return `${value.slice(0, 12)}...${value.slice(-10)}`;
+}
+
+export function formatOpaqueId(value: string | number): string {
+  const input = String(value);
+  return Array.from({ length: 8 }, (_, round) => {
+    let hash = (0x811c9dc5 ^ Math.imul(round + 1, 0x9e3779b9)) >>> 0;
+    for (let i = 0; i < input.length; i += 1) {
+      hash = Math.imul(hash ^ input.charCodeAt(i), 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  }).join('');
+}
+
 export function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const s = Math.floor(diff / 1000);
