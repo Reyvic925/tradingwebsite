@@ -54,7 +54,7 @@ export default function InvestmentDetail() {
           <div className="mt-8 flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
             <div>
               <div className="inline-flex rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">{plan}</div>
-              <h1 className="mt-3 font-display text-3xl sm:text-4xl">Bot deployment #{investment.id}</h1>
+              <h1 className="mt-3 font-display text-3xl sm:text-4xl">Bot deployment</h1>
             </div>
             <div className={`inline-flex items-center gap-2 self-start rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] ${live ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300' : 'border-sky-400/30 bg-sky-400/10 text-sky-300'}`}>
               <span className={`h-2 w-2 rounded-full ${live ? 'animate-pulse bg-emerald-300' : 'bg-sky-300'}`} />
