@@ -219,12 +219,37 @@ const secondUpload = await handleKycRequest(bodyRequest('/api/kyc-upload', 'user
 }), env);
 assert.equal(secondUpload.status, 201);
 const secondFileId = (await secondUpload.json()).file.id;
+
+const missingExpiry = await handleKycRequest(bodyRequest('/api/user/kyc', 'user-two', {
+  ...application,
+  personal_data: {
+    ...application.personal_data,
+    document: { type: 'national_id', number: 'N123456', expiry_date: null },
+  },
+}), env);
+assert.equal(missingExpiry.status, 400, 'non-expiring documents must be explicitly identified');
+
+const secondBackUpload = await handleKycRequest(bodyRequest('/api/kyc-upload', 'user-two', {
+  kind: 'document_back', data_url: imageData, filename: 'back.png',
+}), env);
+assert.equal(secondBackUpload.status, 201);
+const secondBackFileId = (await secondBackUpload.json()).file.id;
 const secondSubmission = await handleKycRequest(bodyRequest('/api/user/kyc', 'user-two', {
   ...application,
-  documents: [{ kind: 'document_front', file_id: secondFileId, name: 'front.png' }],
+  personal_data: {
+    ...application.personal_data,
+    document: { type: 'national_id', number: 'N123456', expiry_date: null, no_expiry: true },
+  },
+  documents: [
+    { kind: 'document_front', file_id: secondFileId, name: 'front.png' },
+    { kind: 'document_back', file_id: secondBackFileId, name: 'back.png' },
+  ],
 }), env);
 assert.equal(secondSubmission.status, 201);
-const secondSubmissionId = (await secondSubmission.json()).submission.id;
+const secondSubmissionBody = (await secondSubmission.json()).submission;
+assert.equal(secondSubmissionBody.personal_data.document.expiry_date, null);
+assert.equal(secondSubmissionBody.personal_data.document.no_expiry, true);
+const secondSubmissionId = secondSubmissionBody.id;
 const rejected = await handleKycRequest(bodyRequest('/api/admin/kyc', 'admin-token', {
   id: secondSubmissionId, action: 'reject', admin_notes: 'Image is unclear',
 }), env);

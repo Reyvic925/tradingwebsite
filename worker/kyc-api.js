@@ -134,6 +134,7 @@ function validateKycPayload(body) {
   const document = personal.document && typeof personal.document === 'object' ? personal.document : {};
   const documentType = String(document.type || '').trim();
   const documentNumber = String(document.number || '').trim();
+  const noExpiry = document.no_expiry === true;
   const expiry = validDate(document.expiry_date);
 
   if (!firstName || !lastName) return { error: 'First name and last name are required.' };
@@ -144,7 +145,9 @@ function validateKycPayload(body) {
     return { error: 'Residential street address and city are required.' };
   }
   if (!ALLOWED_DOCUMENT_TYPES.has(documentType) || !documentNumber) return { error: 'A supported document type and number are required.' };
-  if (!expiry || expiry.getTime() <= Date.now()) return { error: 'A valid future document expiry date is required.' };
+  if (!noExpiry && (!expiry || expiry.toISOString().slice(0, 10) < new Date().toISOString().slice(0, 10))) {
+    return { error: 'Enter a valid future expiry date or mark that the document has no expiry date.' };
+  }
   if (!Array.isArray(body.documents) || body.documents.length === 0) return { error: 'At least one uploaded document is required.' };
 
   const documents = [];
@@ -179,7 +182,8 @@ function validateKycPayload(body) {
     document: {
       type: documentType,
       number: documentNumber,
-      expiry_date: expiry.toISOString().slice(0, 10),
+      expiry_date: noExpiry ? null : expiry.toISOString().slice(0, 10),
+      no_expiry: noExpiry,
     },
   };
   return { personal: cleanPersonal, documents };

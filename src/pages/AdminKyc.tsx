@@ -27,7 +27,7 @@ type Submission = {
     country_of_residence?: string;
     gender?: string;
     address?: { street: string; city: string; state: string; postal_code: string; country: string };
-    document?: { type: string; number: string; expiry_date: string };
+    document?: { type: string; number: string; expiry_date: string | null; no_expiry?: boolean };
   };
   documents?: Array<{ kind: string; file_id: number }>;
 };
@@ -163,7 +163,7 @@ export default function AdminKyc() {
                         <div><span className="text-stone-500">Address:</span> {s.personal_data.address.street}, {s.personal_data.address.city}, {s.personal_data.address.postal_code}</div>
                       )}
                       {s.personal_data?.document && (
-                        <div><span className="text-stone-500">Document:</span> {s.personal_data.document.type} ({s.personal_data.document.number})</div>
+                        <div><span className="text-stone-500">Document:</span> {s.personal_data.document.type} ({s.personal_data.document.number}) · {s.personal_data.document.no_expiry ? 'No expiry date' : `Expires ${s.personal_data.document.expiry_date || 'not recorded'}`}</div>
                       )}
                     </div>
                   </td>

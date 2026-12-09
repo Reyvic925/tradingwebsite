@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Car, Check, ChevronLeft, ChevronRight, Contact, FileCheck2, Globe, MapPin, ShieldCheck, Upload, UserRound } from 'lucide-react';
+import { AlertTriangle, Camera, Car, Check, ChevronLeft, ChevronRight, Contact, FileCheck2, Globe, MapPin, ShieldCheck, Upload, UserRound, X } from 'lucide-react';
 import AppShell from '../components/AppShell';
 import { apiGet, apiSend } from '../lib/api';
 import { COUNTRIES } from '../lib/countries';
@@ -98,11 +98,55 @@ export default function KycSubmit() {
   const [docType, setDocType] = useState<'' | (typeof DOC_TYPES)[number]['value']>('');
   const [docNumber, setDocNumber] = useState('');
   const [docExpiry, setDocExpiry] = useState('');
+  const [noDocExpiry, setNoDocExpiry] = useState(false);
   const [front, setFront] = useState<Slot>(emptySlot);
   const [back, setBack] = useState<Slot>(emptySlot);
+  const [cameraTarget, setCameraTarget] = useState<'document_front' | 'document_back' | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraCapturing, setCameraCapturing] = useState(false);
+  const [cameraError, setCameraError] = useState('');
 
   const frontInput = useRef<HTMLInputElement>(null);
   const backInput = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraRequestId = useRef(0);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+
+  useEffect(() => {
+    if (!cameraStream || !videoRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = cameraStream;
+    void video.play().catch(() => setCameraError('Unable to start the camera preview. Check browser permissions or upload a file instead.'));
+    return () => {
+      cameraStream.getTracks().forEach((track) => track.stop());
+      video.srcObject = null;
+      if (cameraStreamRef.current === cameraStream) cameraStreamRef.current = null;
+    };
+  }, [cameraStream]);
+
+  useEffect(() => () => {
+    cameraRequestId.current += 1;
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    if (!cameraTarget) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      cameraRequestId.current += 1;
+      cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+      setCameraTarget(null);
+      setCameraStream(null);
+      setCameraStarting(false);
+      setCameraCapturing(false);
+      setCameraError('');
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [cameraTarget]);
 
   const load = async () => {
     try {
@@ -141,8 +185,8 @@ export default function KycSubmit() {
     if (s === 2) {
       if (!docType) return 'Select a document type';
       if (!docNumber.trim()) return 'Enter the document number';
-      if (!docExpiry || Number.isNaN(new Date(docExpiry).getTime())) return 'Enter the document expiry date';
-      if (new Date(docExpiry).getTime() <= Date.now()) return 'The document has expired — provide one with a future expiry date';
+      if (!noDocExpiry && (!docExpiry || Number.isNaN(new Date(docExpiry).getTime()))) return 'Enter the document expiry date or mark that it has no expiry date';
+      if (!noDocExpiry && docExpiry < new Date().toISOString().slice(0, 10)) return 'The document has expired — provide one that is still valid';
       if (!front.upload) return 'Upload the front side of your document';
       if (needsBack && !back.upload) return 'Upload the back side of your document';
     }
@@ -179,6 +223,82 @@ export default function KycSubmit() {
     }
   };
 
+  const closeCamera = () => {
+    cameraRequestId.current += 1;
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+    setCameraTarget(null);
+    setCameraStream(null);
+    setCameraStarting(false);
+    setCameraCapturing(false);
+    setCameraError('');
+  };
+
+  const startCamera = async (kind: 'document_front' | 'document_back') => {
+    const requestId = cameraRequestId.current + 1;
+    cameraRequestId.current = requestId;
+    setCameraTarget(kind);
+    setCameraStarting(true);
+    setCameraError('');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Camera access is not available in this browser. You can upload a photo instead.');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      });
+      if (requestId !== cameraRequestId.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      cameraStreamRef.current = stream;
+      setCameraStream(stream);
+    } catch (cause) {
+      if (requestId === cameraRequestId.current) {
+        setCameraError(cause instanceof Error ? cause.message : 'Unable to access the camera. Check browser permissions or upload a file instead.');
+      }
+    } finally {
+      if (requestId === cameraRequestId.current) setCameraStarting(false);
+    }
+  };
+
+  const captureDocument = async () => {
+    const kind = cameraTarget;
+    const video = videoRef.current;
+    if (!kind || !video || !video.videoWidth || !video.videoHeight) {
+      setCameraError('The camera is not ready yet. Wait for the preview or upload a photo instead.');
+      return;
+    }
+
+    setCameraCapturing(true);
+    setCameraError('');
+    const requestId = cameraRequestId.current;
+    try {
+      const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Unable to process the camera image.');
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+      if (requestId !== cameraRequestId.current) return;
+      if (!blob) throw new Error('Unable to capture the camera image.');
+
+      const setter = kind === 'document_front' ? setFront : setBack;
+      const file = new File([blob], `${kind}.jpg`, { type: 'image/jpeg', lastModified: Date.now() });
+      closeCamera();
+      await pickFile(kind, file, setter);
+    } catch (cause) {
+      if (requestId === cameraRequestId.current) {
+        setCameraError(cause instanceof Error ? cause.message : 'Unable to capture the camera image.');
+      }
+    } finally {
+      if (requestId === cameraRequestId.current) setCameraCapturing(false);
+    }
+  };
+
   const submit = async () => {
     for (let s = 0; s < STEPS.length; s++) {
       const msg = validateStep(s);
@@ -210,7 +330,7 @@ export default function KycSubmit() {
             postal_code: postal.trim(),
             country: addressCountry || country,
           },
-          document: { type: docType, number: docNumber.trim(), expiry_date: docExpiry },
+          document: { type: docType, number: docNumber.trim(), expiry_date: noDocExpiry ? null : docExpiry, no_expiry: noDocExpiry },
         },
         documents,
       });
@@ -219,7 +339,7 @@ export default function KycSubmit() {
       setStep(0);
       setFirstName(''); setLastName(''); setDob(''); setNationality(''); setCountry(''); setGender('');
       setStreet(''); setCity(''); setRegion(''); setPostal(''); setAddressCountry('');
-      setDocType(''); setDocNumber(''); setDocExpiry('');
+      setDocType(''); setDocNumber(''); setDocExpiry(''); setNoDocExpiry(false);
       setFront(emptySlot); setBack(emptySlot);
       await load();
     } catch (e: any) {
@@ -270,9 +390,17 @@ export default function KycSubmit() {
         ) : (
           <span className="flex items-center gap-2 text-xs text-stone-400">
             <Upload size={14} />
-            {title} — click to upload (JPG/PNG)
+            {title} — click to upload (JPG/PNG/WebP)
           </span>
         )}
+      </button>
+      <button
+        type="button"
+        onClick={() => void startCamera(kind)}
+        disabled={slot.busy}
+        className="mt-2 inline-flex items-center gap-2 text-xs text-amber-200 hover:text-amber-100 disabled:opacity-50"
+      >
+        <Camera size={14} /> Take a photo
       </button>
       <input
         ref={inputRef}
@@ -442,7 +570,13 @@ export default function KycSubmit() {
                         <button
                           key={d.value}
                           type="button"
-                          onClick={() => setDocType(d.value)}
+                          onClick={() => {
+                            if (docType !== d.value) {
+                              setDocType(d.value);
+                              setNoDocExpiry(false);
+                              setDocExpiry('');
+                            }
+                          }}
                           className={`flex items-center gap-3 rounded-sm border px-4 py-3 text-left transition ${
                             selected ? 'border-amber-400/60 bg-amber-400/10' : 'border-white/10 bg-black/30 hover:border-white/25'
                           }`}
@@ -466,7 +600,18 @@ export default function KycSubmit() {
                         </div>
                         <div>
                           <label className={labelCls} htmlFor="kyc-docexp">Expiry date</label>
-                          <input id="kyc-docexp" type="date" className={inputCls} value={docExpiry} onChange={(e) => setDocExpiry(e.target.value)} />
+                          <input id="kyc-docexp" type="date" className={inputCls} value={docExpiry} disabled={noDocExpiry} onChange={(e) => setDocExpiry(e.target.value)} />
+                          <label className="mt-2 flex items-center gap-2 text-xs text-stone-400">
+                            <input
+                              type="checkbox"
+                              checked={noDocExpiry}
+                              onChange={(e) => {
+                                setNoDocExpiry(e.target.checked);
+                                if (e.target.checked) setDocExpiry('');
+                              }}
+                            />
+                            This document has no expiry date
+                          </label>
                         </div>
                       </div>
 
@@ -549,6 +694,43 @@ export default function KycSubmit() {
             </div>
           )}
         </>
+      )}
+      {cameraTarget && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          onClick={(event) => { if (event.target === event.currentTarget) closeCamera(); }}
+        >
+          <div role="dialog" aria-modal="true" aria-labelledby="kyc-camera-title" className="w-full max-w-xl rounded-md border border-white/10 bg-[#0a0f17] p-5">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="kyc-camera-title" className="font-display text-xl">
+                Capture {cameraTarget === 'document_front' ? 'front' : 'back'} of document
+              </h2>
+              <button type="button" onClick={closeCamera} aria-label="Close camera" className="rounded border border-white/10 p-2 text-stone-300">
+                <X size={16} />
+              </button>
+            </div>
+            {cameraStream ? (
+              <video ref={videoRef} autoPlay playsInline muted aria-label="Live document camera preview" className="max-h-[60vh] w-full rounded-sm bg-black object-contain" />
+            ) : (
+              <div role="status" className="flex min-h-48 items-center justify-center rounded-sm bg-black/40 text-sm text-stone-400">
+                {cameraStarting ? 'Starting camera…' : 'Camera preview unavailable'}
+              </div>
+            )}
+            {cameraError && <p role="alert" className="mt-3 text-sm text-rose-300">{cameraError}</p>}
+            <p className="mt-3 text-xs text-stone-500">Only the captured photo is uploaded; the live camera preview is not stored.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={closeCamera} className="rounded-sm border border-white/10 px-4 py-2 text-xs text-stone-300">Cancel</button>
+              <button
+                type="button"
+                onClick={() => void captureDocument()}
+                disabled={!cameraStream || cameraStarting || cameraCapturing}
+                className="inline-flex items-center gap-2 rounded-sm bg-amber-400 px-4 py-2 text-xs font-semibold text-[#1a1304] disabled:opacity-50"
+              >
+                <Camera size={14} /> {cameraCapturing ? 'Capturing…' : 'Capture photo'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </AppShell>
   );
